@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v7";
+const CACHE_VERSION = "v12";
 const CACHE_NAME = `tech-monster-shell-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `tech-monster-data-${CACHE_VERSION}`;
 const API_PREFIX = "/api/";
@@ -27,6 +27,7 @@ const SHELL_URLS = [
   "./notes",
   "./css/bootstrap.min.css",
   "./css/theme.css",
+  "./css/levelup.css",
   "./js/bootstrap.bundle.min.js",
   "./js/admin.js",
   "./js/api.js",
@@ -87,8 +88,14 @@ const SHELL_URLS = [
   "./data/questions-ses-gabece-b.js",
   "./data/questions-ses-gabece-c.js",
   "./data/questions-ses.js",
+  "./data/ses-papers.js",
+  "./data/ses-theory.js",
   "./data/questions.js",
   "./data/science-book.js",
+  "./data/science-units.js",
+  "./data/syllabus.js",
+  "./data/ses-syllabus.js",
+  "./data/english-syllabus.js",
   "./data/ses-book.js",
   "./data/ses-fullnotes.js",
   "./data/ses-g9-a.qs.js",
@@ -119,10 +126,6 @@ async function matchShell(request) {
     if (hit) return hit;
   }
   return null;
-}
-
-function isShell(urlPath) {
-  return SHELL_URLS.some(s => normalizeUrl(s) === urlPath || urlPath.endsWith(normalizeUrl(s)));
 }
 
 self.addEventListener("install", (event) => {
@@ -160,15 +163,19 @@ function writeToCache(cacheName, request, response) {
 }
 
 async function apiResponse(event) {
+  const url = normalizeUrl(event.request.url);
+  const isStaffRequest = /^\/api\/admin(\/|$)/.test(url) || Boolean(event.request.headers.get("Authorization"));
   try {
     const response = await fetch(event.request);
-    if (event.request.method === "GET" && response && response.ok) {
+    if (event.request.method === "GET" && response && response.ok && !isStaffRequest) {
       keepAlive(event, writeToCache(DATA_CACHE_NAME, event.request, response.clone()));
     }
     return response;
   } catch (_) {
-    const cached = await caches.match(event.request);
-    if (cached) return cached;
+    if (!isStaffRequest) {
+      const cached = await caches.match(event.request);
+      if (cached) return cached;
+    }
     return new Response(JSON.stringify({ error: "offline" }), {
       status: 503,
       headers: { "Content-Type": "application/json" }

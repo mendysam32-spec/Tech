@@ -1234,6 +1234,34 @@ body[data-accent="dark"] .tm-sidebar-toggle span::after { background: #f8fafc; }
 .paper-option.correct .opt-marker { background: #16a34a; color: #fff; border-color: #16a34a; }
 .paper-expl { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid rgba(15,23,42,.06); font-size: .92rem; }
 .paper-expl.muted { background: rgba(241,245,249,.6); color: #64748b; font-style: italic; }
+
+/* SES theory (structured questions) — separate from objective papers */
+.theory-card .paper-year { background: linear-gradient(135deg, #7c3aed, #4f46e5); box-shadow: 0 8px 18px rgba(124,58,237,.24); }
+.theory-item {
+    background: rgba(255,255,255,.84); border: 1px solid rgba(15,23,42,.08);
+    border-radius: 18px; padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 8px 20px rgba(15,23,42,.06);
+}
+.theory-q { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; font-weight: 650; color: #0f172a; }
+.theory-qn {
+    flex: 0 0 auto; min-width: 42px; text-align: center; padding: 4px 8px;
+    border-radius: 999px; background: linear-gradient(135deg, #ede9fe, #e0e7ff);
+    border: 1px solid #c4b5fd; color: #5b21b6; font-weight: 900; font-size: .78rem;
+}
+.theory-answers { border-left: 4px solid #7c3aed; background: rgba(237,233,254,.5); border-radius: 0 12px 12px 0; padding: 10px 12px; }
+.theory-answers p { margin: 0 0 6px; font-size: .94rem; }
+.theory-answers p:last-child { margin-bottom: 0; }
+.theory-answers.muted { border-left-color: #94a3b8; background: rgba(241,245,249,.7); color: #64748b; font-style: italic; }
+.theory-cloud-note .theory-item { background: rgba(255,255,255,.9); }
+.theory-plain { white-space: pre-wrap; background: #f8fafc; border: 1px solid rgba(15,23,42,.08); border-radius: 12px; padding: 12px; font-size: .9rem; }
+body[data-accent="dark"] .theory-item { background: rgba(15,23,42,.78); border-color: rgba(148,163,184,.18); }
+body[data-accent="dark"] .theory-q { color: #f1f5f9; }
+body[data-accent="dark"] .theory-answers { background: rgba(76,29,149,.28); border-left-color: #a78bfa; color: #e9d5ff; }
+body[data-accent="dark"] .theory-answers.muted { background: rgba(15,23,42,.6); color: #cbd5e1; border-left-color: #64748b; }
+@media print {
+    #theoryToggleAnswers, #backToTheory, .theory-card .paper-actions { display: none !important; }
+    .theory-item, .theory-answers { break-inside: avoid; box-shadow: none; }
+}
 @media print {
     #tmSidebar, .navbar, .tm-sidebar-toggle, #tmOverlay, .library-tabs, .library-search-wrap, #paperDetailActions, #backToPapers { display: none !important; }
     body.tm-has-sidebar .navbar, body.tm-has-sidebar .container, body.tm-has-sidebar .brand-footer { margin-left: 0; width: 100%; }

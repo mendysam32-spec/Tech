@@ -29,6 +29,7 @@
         <div class="library-tabs mb-4" role="tablist" aria-label="Library sections">
             <button type="button" id="tabNotes" class="library-tab active" data-tab="notes">📘 Study Notes</button>
             <button type="button" id="tabPapers" class="library-tab" data-tab="papers">📄 Past Papers</button>
+            <button type="button" id="tabTheory" class="library-tab" data-tab="theory" style="display:none;">✍️ Theory</button>
         </div>
 
         <div id="panelNotes">
@@ -56,6 +57,26 @@
                     <button class="glass-btn" type="button" onclick="document.getElementById('detailAttemptBtn').click()">✏️ Attempt now</button>
                     <button class="secondary-btn" type="button" onclick="document.getElementById('backToPapers').click()">← Back</button>
                 </div>
+            </div>
+        </div>
+
+        <!-- SES theory is a separate reference section: structured/short-answer
+             questions with model answers. It is never mixed into the objective quizzes. -->
+        <div id="panelTheory" style="display:none;">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h5 class="mb-0">SES Theory</h5>
+                <small id="theoryHint" class="opacity-75">Structured and short-answer questions with model answers — kept separate from the objective Paper 1 banks.</small>
+            </div>
+            <div id="theoryContainer"></div>
+
+            <div id="theoryDetail" style="display:none;">
+                <button id="backToTheory" class="secondary-btn nav-action mb-3" type="button">← Back to theory</button>
+                <div id="theoryDetailHeader" class="glass-card p-3 mb-3"></div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button id="theoryToggleAnswers" class="secondary-btn" type="button">👁️ Show model answers</button>
+                    <button class="secondary-btn" type="button" onclick="window.print()">🖨️ Print</button>
+                </div>
+                <div id="theoryDetailContent"></div>
             </div>
         </div>
     </div>
@@ -116,6 +137,8 @@
 <script src="data/2025.js"></script>
 <script src="data/2026.js"></script>
 <script src="data/english-2026.js"></script>
+<script src="data/ses-papers.js"></script>
+<script src="data/ses-theory.js"></script>
 <script src="data/papers.js"></script>
 <script src="js/note-images.js"></script>
 <script src="js/library.js"></script>

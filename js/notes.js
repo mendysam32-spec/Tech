@@ -242,7 +242,15 @@ async function renderNotes() {
         container.innerHTML = intro + (window.scienceNotes || []).map(renderScienceNote).join("");
         return;
     }
-    if (subject === "SES" && (!notes || notes.length === 0)) {
+    if (subject === "SES") {
+        // Theory sections are edited as SES cloud notes but shown in the
+        // Library's separate Theory tab, never mixed into the ordinary notes list.
+        const generalNotes = (notes || []).filter(n => !/^ses-theory-/.test(String(n.id || "")));
+        if (generalNotes.length) {
+            container.innerHTML = `<div class="alert mb-3" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.18);border-radius:14px;">✍️ <strong>SES theory questions and model answers</strong> live in the <a href="library.html?tab=theory">Library → Theory</a> tab, separate from these notes.</div>`
+                + generalNotes.map(note => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">SES • Cloud Note</p><h4>${escapeHTML(note.title)}</h4><div>${escapeHTML(note.content || "").replace(/\r?\n/g, "<br>")}</div></div></article>`).join("");
+            return;
+        }
         const topics = [];
         (window.sesBook || []).forEach(g => (g.themes || []).forEach(th => (th.topics || []).forEach(t => topics.push({ grade: g.grade, theme: th.title, ...t }))));
         if (!topics.length && window.sesNotes) {
@@ -250,11 +258,11 @@ async function renderNotes() {
             return;
         }
         container.innerHTML = topics.length
-            ? `<div class="alert mb-3" style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.15);border-radius:14px;">📚 SES notes live in the <strong>Library bookshelf</strong> — <a href="library.html">open the SES Book</a> for Grades 7–9 shelves.</div>`
+            ? `<div class="alert mb-3" style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.15);border-radius:14px;">📚 SES notes live in the <strong>Library bookshelf</strong> — <a href="library.html">open the SES Book</a> for Grades 7–9 shelves. ✍️ Structured questions and model answers are in the <a href="library.html?tab=theory">Theory tab</a>.</div>`
               + topics.slice(0, 60).map(t => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">${escapeHTML(t.grade)} • ${escapeHTML(t.theme)}</p><h4>${escapeHTML(t.title)}</h4><p>${escapeHTML(t.explanation)}</p>${renderList("Key Points", t.points)}${renderList("Exam Focus", t.waecFocus)}<div class="memory-tip">💡 ${escapeHTML(t.memoryTip || "")}</div><a class="glass-btn mt-2" href="library.html?note=${encodeURIComponent(t.id)}">📖 Open in SES Book</a></div></article>`).join("")
             : `<div class="empty-state">No SES notes yet. Open the <a href="library.html">Library</a>.</div>`;
         return;
     }
     if (!notes.length) { container.innerHTML = `<div class="empty-state">No notes available for ${escapeHTML(subject)} yet. Admin or teacher can add notes from the control center.</div>`; return; }
-    container.innerHTML = notes.map((note, index) => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">${escapeHTML(subject)} • Cloud Note</p><h4>${escapeHTML(note.title)}</h4><div>${note.content}</div></div></article>`).join("");
+    container.innerHTML = notes.map((note, index) => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">${escapeHTML(subject)} • Cloud Note</p><h4>${escapeHTML(note.title)}</h4><div>${escapeHTML(note.content || "").replace(/\r?\n/g, "<br>")}</div></div></article>`).join("");
 }

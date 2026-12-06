@@ -6,10 +6,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     // tabs + search (defined early to avoid TDZ when activate calls applySearch)
     const tabNotes = document.getElementById("tabNotes");
     const tabPapers = document.getElementById("tabPapers");
+    const tabTheory = document.getElementById("tabTheory");
     const panelNotes = document.getElementById("panelNotes");
     const panelPapers = document.getElementById("panelPapers");
+    const panelTheory = document.getElementById("panelTheory");
     const searchInput = document.getElementById("librarySearch");
     const clearBtn = document.getElementById("clearSearch");
+    function theoryAvailable() {
+        return (document.getElementById("librarySubject")?.value || "") === "SES" && !!(window.sesTheory && window.sesTheory.length);
+    }
+    function syncTheoryTab() {
+        const on = theoryAvailable();
+        if (tabTheory) tabTheory.style.display = on ? "" : "none";
+        if (!on && panelTheory && panelTheory.style.display !== "none") activate("notes");
+        if (!on) hideTheoryDetail();
+    }
     function applySearch() {
         const q = (searchInput?.value || "").trim().toLowerCase();
         if (clearBtn) clearBtn.style.display = q ? "" : "none";
@@ -17,25 +28,44 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (panelPapers && panelPapers.style.display !== "none") {
             if (!paperDetailVisible) renderPapers(q);
         }
+        if (panelTheory && panelTheory.style.display !== "none") {
+            if (!theoryDetailId) renderTheory(q);
+        }
     }
     function activate(which) {
+        if (which === "theory" && !theoryAvailable()) which = "notes";
         const isNotes = which === "notes";
+        const isPapers = which === "papers";
+        const isTheory = which === "theory";
         tabNotes.classList.toggle("active", isNotes);
-        tabPapers.classList.toggle("active", !isNotes);
+        tabPapers.classList.toggle("active", isPapers);
+        tabTheory?.classList.toggle("active", isTheory);
         panelNotes.style.display = isNotes ? "" : "none";
-        panelPapers.style.display = isNotes ? "none" : "";
+        panelPapers.style.display = isPapers ? "" : "none";
+        if (panelTheory) panelTheory.style.display = isTheory ? "" : "none";
         localStorage.setItem("tm_libraryTab", which);
         hidePaperDetail();
+        hideTheoryDetail();
+        syncTheoryTab();
         applySearch();
     }
     tabNotes.addEventListener("click", () => activate("notes"));
     tabPapers.addEventListener("click", () => activate("papers"));
+    tabTheory?.addEventListener("click", () => activate("theory"));
     const qs = new URLSearchParams(location.search);
-    const initial = qs.get("tab") === "papers" ? "papers" : (localStorage.getItem("tm_libraryTab") || "notes");
+    if (qs.get("tab") === "theory") {
+        const sel = document.getElementById("librarySubject");
+        if (sel && Array.from(sel.options).some(o => o.value === "SES")) {
+            sel.value = "SES";
+            localStorage.setItem("tm_selectedSubject", "SES");
+        }
+    }
+    const initial = qs.get("tab") === "theory" ? "theory" : qs.get("tab") === "papers" ? "papers" : (localStorage.getItem("tm_libraryTab") || "notes");
     activate(initial);
 
     await renderNotes();
     renderPapers();
+    renderTheory();
 
     document.getElementById("librarySubject").onchange = async e => {
         const subject = e.target.value;
@@ -47,6 +77,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         localStorage.setItem("tm_selectedSubject", subject);
         await renderNotes();
         renderPapers();
+        syncTheoryTab();
+        renderTheory();
         if (paperDetailVisible) hidePaperDetail();
     };
     if (!window.__tmLibraryNetworkBound) {
@@ -55,6 +87,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             await hydrateSubjects();
             await renderNotes();
             renderPapers();
+            syncTheoryTab();
+            renderTheory();
         });
     }
 
@@ -73,6 +107,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     document.getElementById("detailAttemptBtn").addEventListener("click", () => {
         if (detailSubject && detailYear) attemptPaper(detailSubject, detailYear);
+    });
+
+    // SES theory (read-only reference, optional cloud override from the control center)
+    document.getElementById("backToTheory")?.addEventListener("click", hideTheoryDetail);
+    document.getElementById("theoryToggleAnswers")?.addEventListener("click", () => {
+        theoryShowAnswers = !theoryShowAnswers;
+        if (theoryDetailId) renderTheoryDetail(theoryDetailId);
     });
 
     // deep link ?note=<topicId> or ?grade=<gradeId> jumps straight into the Science / SES / English Book
@@ -938,7 +979,7 @@ function sesTopicView(found) {
     </div>`;
 }
 function sesCloudNotesBlock(query = null) {
-    const notes = (sesCloudNotes || []).filter(n => {
+    const notes = (sesCloudNotes || []).filter(n => !isSesTheoryNote(n)).filter(n => {
         if (!query) return true;
         return `${n.title} ${n.content || ""}`.toLowerCase().includes(query.toLowerCase());
     });
@@ -1456,6 +1497,7 @@ async function renderNotes(filterQuery = null) {
         try { const data = await API.notes("SES"); sesCloudNotes = data.notes || []; }
         catch (_) { sesCloudNotes = []; }
         if (sesCloudNotes.length && sesView === "shelf") renderSesCloset(q);
+        if (theoryDetailId) renderTheoryDetail(theoryDetailId); else renderTheory(q);
         return;
     }
     if (subject === "Science" && scienceBookData().length) {
@@ -1515,7 +1557,7 @@ async function renderNotes(filterQuery = null) {
         notes = notes.filter(n => `${n.title} ${n.content||""}`.toLowerCase().includes(q));
     }
     if (!notes.length) { container.innerHTML = q ? `<div class="empty-state">No notes match “${escapeHTML(q)}” for ${escapeHTML(subject)}.</div>` : `<div class="empty-state">No notes available for ${escapeHTML(subject)} yet. Admin or teacher can add notes from the control center.</div>`; return; }
-    container.innerHTML = notes.map((note) => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">${escapeHTML(subject)} • Cloud Note</p><h4>${escapeHTML(note.title)}</h4><div>${note.content}</div></div></article>`).join("");
+    container.innerHTML = notes.map((note) => `<article class="study-card monster-note"><div class="study-content"><p class="mini-label">${escapeHTML(subject)} • Cloud Note</p><h4>${escapeHTML(note.title)}</h4><div>${escapeHTML(note.content || "").replace(/\r?\n/g, "<br>")}</div></div></article>`).join("");
 }
 
 let paperDetailVisible = false;
@@ -1601,7 +1643,7 @@ function renderPapers(filterQuery = null) {
             </article>`;
             }).join("")}
         </div>
-        <div class="mt-3 small opacity-75">💡 Click <strong>View paper</strong> to see all ${servedCount(papers[0]) || ""} questions with diagrams. You can <strong>Just Read</strong> or hit <strong>Attempt (untimed)</strong> — answers/explanations are shown after submit in Review.</div>
+        <div class="mt-3 small opacity-75">💡 Click <strong>View paper</strong> to see all ${servedCount(papers[0]) || ""} questions${subject === "Technical Drawing" ? " with diagrams" : ""}. You can <strong>Just Read</strong> or hit <strong>Attempt (untimed)</strong> — answers/explanations are shown after submit in Review.</div>
     `;
 }
 
@@ -1644,6 +1686,9 @@ function renderPaperDetail(subject, year, showAnswers) {
         meta && meta.marks ? `${meta.marks} marks` : null,
         diagramCount ? `${diagramCount} diagrams` : null
     ].filter(Boolean).join(" • ");
+    const scanNote = subject === "SES"
+        ? `<div class="mt-2 small opacity-75">📄 Objective papers 1996–2022 from the GABECE SES revision book (2008 is not in the source). Answer keys are kept as printed in the source; a few questions that refer to a printed map or table are included without the diagram. ✍️ Structured questions and model answers are in the <strong>Theory</strong> tab.</div>`
+        : "";
     header.innerHTML = `
         <div class="d-flex flex-wrap justify-content-between gap-3 align-items-center">
             <div>
@@ -1652,6 +1697,7 @@ function renderPaperDetail(subject, year, showAnswers) {
             </div>
             <span class="topic-pill">${escapeHTML(year)} • ${qs.length} Qs</span>
         </div>
+        ${scanNote}
         ${h ? `<div class="mt-2 small" style="color:#166534;background:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:6px 12px;display:inline-block;">Last attempt: <strong>${h.score}%</strong> (${h.correct}/${h.total}) • ${new Date(h.date).toLocaleString()}</div>` : `<div class="mt-2 small opacity-75">Not attempted yet — view then decide.</div>`}
         <div class="mt-2 small opacity-75">💡 <strong>Just Read:</strong> scroll and study. <strong>Attempt:</strong> click “Attempt this paper” — you’ll answer then get instant review with explanations, no timer.</div>
     `;
@@ -1696,3 +1742,240 @@ window.attemptPaper = function(subject, year) {
     const url = `quiz.html?mode=paper&subject=${encodeURIComponent(subject)}&year=${encodeURIComponent(year)}`;
     window.location.href = url;
 };
+
+/* ============================================================
+   SES THEORY (structured / short-answer questions)
+   Kept completely separate from the objective Paper 1 banks.
+   Cloud notes with ids matching a section override the bundled
+   text, so staff edits in the control center sync to every device.
+   ============================================================ */
+let theoryDetailId = null;
+let theoryShowAnswers = false;
+
+const SES_THEORY_TITLES = {
+    A: "Traditional Society and Culture in The Gambia",
+    B: "The Gambian Environment",
+    C: "Social, Historical and Political Development of The Gambia"
+};
+
+function isSesTheoryNote(note) {
+    return /^ses-theory-/.test(String(note?.id || ""));
+}
+function sesTheorySections() {
+    return Array.isArray(window.sesTheory) ? window.sesTheory : [];
+}
+function sesTheoryLabel(section) {
+    return section.year === "grade-7" ? "G7" : String(section.year);
+}
+function sesTheoryLongLabel(section) {
+    return section.year === "grade-7" ? "Grade 7" : String(section.year);
+}
+function sesTheoryTitle(section) {
+    if (section.year === "grade-7") return "Grade 7 revision questions & answers";
+    return SES_THEORY_TITLES[section.section] || section.title || "Theory questions";
+}
+function sesTheoryCloudNote(section) {
+    return (sesCloudNotes || []).find(n => String(n.id || "") === String(section.id)) || null;
+}
+function sesTheoryQuestionCount(section) {
+    return (section.blocks || []).filter(b => b.type === "q").length;
+}
+function sesTheoryAnswerCount(section) {
+    return (section.blocks || []).filter(b => b.type === "a").length;
+}
+function sesTheoryCounts(section) {
+    const cloud = sesTheoryCloudNote(section);
+    if (cloud) {
+        const parsed = parseSesTheoryText(cloud.content);
+        if (parsed.length) {
+            return { questions: parsed.length, answers: parsed.reduce((n, item) => n + item.answers.length, 0) };
+        }
+    }
+    return { questions: sesTheoryQuestionCount(section), answers: sesTheoryAnswerCount(section) };
+}
+function sesTheoryItems(section) {
+    const items = [];
+    let current = null;
+    (section.blocks || []).forEach(b => {
+        if (!b || !b.text) return;
+        if (b.type === "q") {
+            current = { q: b.text, answers: [] };
+            items.push(current);
+        } else {
+            if (!current) { current = { q: "", answers: [] }; items.push(current); }
+            current.answers.push(b.text);
+        }
+    });
+    return items;
+}
+// Cloud theory notes use a staff-friendly plain-text format:
+//   Q: question text
+//   A: model answer
+// One line per block. Unlabelled lines are appended to the open block.
+function parseSesTheoryText(text) {
+    const items = [];
+    let current = null;
+    String(text || "").replace(/\r\n?/g, "\n").split("\n").forEach(raw => {
+        const line = raw.trim();
+        if (!line) return;
+        const match = line.match(/^([QA])\s*[:.)-]\s*(.*)$/i);
+        if (match && match[2].trim()) {
+            if (match[1].toUpperCase() === "Q") {
+                current = { q: match[2].trim(), answers: [] };
+                items.push(current);
+            } else {
+                if (!current) { current = { q: "", answers: [] }; items.push(current); }
+                current.answers.push(match[2].trim());
+            }
+            return;
+        }
+        if (!current) { current = { q: "", answers: [] }; items.push(current); }
+        if (current.answers.length) current.answers[current.answers.length - 1] += " " + line;
+        else current.q = (current.q ? current.q + " " : "") + line;
+    });
+    return items;
+}
+function sesTheoryItemHTML(item, index) {
+    const hidden = theoryShowAnswers ? "" : " hidden";
+    const question = item.q
+        ? `<p class="theory-q"><span class="theory-qn">Q${index + 1}</span><span>${escapeHTML(item.q)}</span></p>`
+        : `<p class="theory-q"><span class="theory-qn">Q${index + 1}</span><span>Model answers (question text was merged in the source book).</span></p>`;
+    const answers = item.answers.length
+        ? `<div class="theory-answers"${hidden}>${item.answers.map((a, ai) => `<p><strong>${item.answers.length > 1 ? `Answer ${ai + 1}` : "Model answer"}:</strong> ${escapeHTML(a)}</p>`).join("")}</div>`
+        : `<div class="theory-answers muted"${hidden}><p>No model answer was recorded for this question in the source book.</p></div>`;
+    return `<article class="theory-item">${question}${answers}</article>`;
+}
+function updateTheoryToggle() {
+    const btn = document.getElementById("theoryToggleAnswers");
+    if (!btn) return;
+    btn.textContent = theoryShowAnswers ? "🙈 Hide model answers" : "👁️ Show model answers";
+    btn.classList.toggle("glass-btn", theoryShowAnswers);
+    btn.classList.toggle("secondary-btn", !theoryShowAnswers);
+}
+function applyTheoryAnswerVisibility(root) {
+    const scope = root || document.getElementById("theoryDetailContent");
+    if (scope) scope.querySelectorAll(".theory-answers").forEach(el => { el.hidden = !theoryShowAnswers; });
+    updateTheoryToggle();
+}
+function renderTheory(filterQuery = null) {
+    const container = document.getElementById("theoryContainer");
+    if (!container) return;
+    const hint = document.getElementById("theoryHint");
+    const q = (filterQuery ?? document.getElementById("librarySearch")?.value ?? "").trim().toLowerCase();
+    let sections = sesTheorySections().slice();
+    if (q) {
+        sections = sections.filter(s => {
+            const cloud = sesTheoryCloudNote(s);
+            const text = `${s.year} ${s.section} ${sesTheoryTitle(s)} ${(s.blocks || []).map(b => b.text).join(" ")} ${cloud?.content || ""}`;
+            return text.toLowerCase().includes(q);
+        });
+    }
+    sections.sort((a, b) => {
+        const ya = a.year === "grade-7" ? -1 : Number(a.year) || 0;
+        const yb = b.year === "grade-7" ? -1 : Number(b.year) || 0;
+        if (ya !== yb) return yb - ya;
+        return String(a.section).localeCompare(String(b.section));
+    });
+    if (hint) {
+        hint.style.display = "";
+        hint.textContent = q
+            ? `${sections.length} theory section${sections.length === 1 ? "" : "s"} match “${q}”`
+            : "Structured and short-answer questions with model answers — kept separate from the objective Paper 1 banks.";
+    }
+    if (!sections.length) {
+        container.innerHTML = q
+            ? `<div class="empty-state">No SES theory sections match “${escapeHTML(q)}”.</div>`
+            : `<div class="empty-state">SES theory has not been loaded.</div>`;
+        return;
+    }
+    container.innerHTML = `
+        <div class="alert mb-3" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.18);border-radius:14px;">
+            <strong>✍️ Theory is a separate section.</strong> These are the structured and short-answer questions from Parts II and III of the GABECE SES revision book (1995–2022, plus the Grade 7 revision set). They are <strong>not</strong> part of the objective Paper 1 quizzes — open a section to read the questions and reveal the model answers.
+        </div>
+        <div class="paper-grid">
+            ${sections.map(s => {
+                const cloud = sesTheoryCloudNote(s);
+                const counts = sesTheoryCounts(s);
+                const qn = counts.questions;
+                const an = counts.answers;
+                return `
+                <article class="paper-card theory-card">
+                    <div class="paper-year">${escapeHTML(sesTheoryLabel(s))}</div>
+                    <div class="paper-body">
+                        <h6>Section ${escapeHTML(s.section)} — ${escapeHTML(sesTheoryTitle(s))}</h6>
+                        <p class="small opacity-75 mb-2">${qn} structured question${qn === 1 ? "" : "s"} • ${an} model answer${an === 1 ? "" : "s"}</p>
+                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                            <span class="topic-pill">Theory</span>
+                            <span class="topic-pill">Section ${escapeHTML(s.section)}</span>
+                            ${cloud ? `<span class="topic-pill" style="background:#ede9fe;color:#5b21b6;border-color:#c4b5fd;">☁️ Cloud updated</span>` : `<span class="topic-pill">Book</span>`}
+                        </div>
+                    </div>
+                    <div class="paper-actions">
+                        <button class="glass-btn nav-action w-100" type="button" onclick="openSesTheory('${escapeHTML(s.id)}')">📖 Open theory</button>
+                        <small class="opacity-75">Questions first — then show the model answers</small>
+                    </div>
+                </article>`;
+            }).join("")}
+        </div>
+        <p class="small opacity-75 mt-3 mb-0">💡 Objective papers stay in <strong>Past Papers</strong>. The revision book has no 2008 theory section, and a few questions refer to a printed map or table that the scan did not preserve.</p>`;
+}
+
+window.openSesTheory = function (id) {
+    const section = sesTheorySections().find(s => String(s.id) === String(id));
+    if (!section) return;
+    theoryDetailId = section.id;
+    theoryShowAnswers = false;
+    const container = document.getElementById("theoryContainer");
+    const hint = document.getElementById("theoryHint");
+    const detail = document.getElementById("theoryDetail");
+    if (container) container.style.display = "none";
+    if (hint) hint.style.display = "none";
+    if (detail) detail.style.display = "";
+    renderTheoryDetail(section.id);
+    detail?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+function hideTheoryDetail() {
+    theoryDetailId = null;
+    const container = document.getElementById("theoryContainer");
+    const hint = document.getElementById("theoryHint");
+    const detail = document.getElementById("theoryDetail");
+    if (detail) detail.style.display = "none";
+    if (container) container.style.display = "";
+    if (hint) hint.style.display = "";
+}
+
+function renderTheoryDetail(id) {
+    const section = sesTheorySections().find(s => String(s.id) === String(id));
+    if (!section) { hideTheoryDetail(); return; }
+    theoryDetailId = section.id;
+    const header = document.getElementById("theoryDetailHeader");
+    const content = document.getElementById("theoryDetailContent");
+    if (!header || !content) return;
+    const cloud = sesTheoryCloudNote(section);
+    const counts = sesTheoryCounts(section);
+    const qn = counts.questions;
+    const an = counts.answers;
+    header.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between gap-3 align-items-center">
+            <div>
+                <h5 class="mb-1">${escapeHTML(sesTheoryLongLabel(section))} — Section ${escapeHTML(section.section)}: ${escapeHTML(sesTheoryTitle(section))}</h5>
+                <p class="mb-0 small opacity-75">${qn} structured question${qn === 1 ? "" : "s"} • ${an} model answer${an === 1 ? "" : "s"} • Reference only (not graded)</p>
+            </div>
+            <span class="topic-pill" style="background:#ede9fe;color:#5b21b6;border-color:#c4b5fd;">Theory • Section ${escapeHTML(section.section)}</span>
+        </div>
+        <div class="mt-2 small opacity-75">${cloud ? "☁️ Showing the cloud version from the control center. Edits made there sync to every device." : "📖 Showing the bundled revision-book version. Staff can publish edits as SES cloud notes from the control center."}</div>
+        <div class="mt-2 small opacity-75">📄 Scanned source: lines may be merged or duplicated. Model answers are kept as printed.</div>`;
+    if (cloud) {
+        const parsed = parseSesTheoryText(cloud.content);
+        content.innerHTML = parsed.length
+            ? `<div class="theory-cloud-note">${parsed.map(sesTheoryItemHTML).join("")}</div>`
+            : `<div class="theory-cloud-note"><p class="small opacity-75">This cloud note does not use the Q:/A: format yet. Edit it in the control center with one <strong>Q:</strong> line per question and <strong>A:</strong> lines for answers.</p><pre class="theory-plain">${escapeHTML(cloud.content || "")}</pre></div>`;
+    } else {
+        const items = sesTheoryItems(section);
+        content.innerHTML = items.length
+            ? items.map(sesTheoryItemHTML).join("")
+            : `<div class="empty-state">No theory blocks were found for this section.</div>`;
+    }
+    applyTheoryAnswerVisibility(content);
+}

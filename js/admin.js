@@ -7,6 +7,7 @@ let notesCache = [];
 let studentsCache = [];
 let eventsCache = [];
 let assignmentsCache = [];
+const esc = value => Storage.escapeHTML(value);
 
 document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("adminLogout").addEventListener("click", () => {
@@ -108,7 +109,7 @@ function fillSubjectSelects() {
         const select = document.getElementById(id);
         if (!select) return;
         const current = select.value;
-        select.innerHTML = subjectsCache.map(s => `<option value="${s.name}">${s.name}</option>`).join("");
+        select.innerHTML = subjectsCache.map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("");
         if (current && subjectsCache.some(s => s.name === current)) select.value = current;
     });
     const session = Storage.getAdminSession();
@@ -134,7 +135,7 @@ function renderSubjects() {
     subjectsCache.forEach(subject => {
         const item = document.createElement("div");
         item.className = "admin-list-item";
-        item.innerHTML = `<strong>${subject.name}</strong><button class="secondary-btn nav-action" type="button">Delete</button>`;
+        item.innerHTML = `<strong>${esc(subject.name)}</strong><button class="secondary-btn nav-action" type="button">Delete</button>`;
         item.querySelector("button").addEventListener("click", async () => {
             if (subject.name === "Technical Drawing") return alert("Technical Drawing is the default subject and cannot be deleted.");
             try { await API.adminSubjects("DELETE", { id: subject.id, name: subject.name }); } catch (_) {}
@@ -171,7 +172,7 @@ function renderTeachers() {
     teachersCache.forEach(teacher => {
         const item = document.createElement("div");
         item.className = "admin-list-item";
-        item.innerHTML = `<div><strong>${teacher.name}</strong><p class="mb-0">${teacher.subject}</p><small>${teacher.username}</small></div><button class="secondary-btn nav-action" type="button">Delete</button>`;
+        item.innerHTML = `<div><strong>${esc(teacher.name)}</strong><p class="mb-0">${esc(teacher.subject)}</p><small>${esc(teacher.username)}</small></div><button class="secondary-btn nav-action" type="button">Delete</button>`;
         item.querySelector("button").addEventListener("click", async () => {
             try { await API.adminTeachers("DELETE", { id: teacher.id }); } catch (_) {}
             teachersCache = teachersCache.filter(t => t.id !== teacher.id);
@@ -195,7 +196,7 @@ function updateQuestionDiagramPreview(src = "") {
         return;
     }
     preview.className = "diagram-preview";
-    preview.innerHTML = `<img src="${src}" alt="Question diagram preview">`;
+    preview.innerHTML = `<img src="${esc(src)}" alt="Question diagram preview">`;
 }
 
 function resizeQuestionDiagram(file, maxSize = 720, quality = 0.82) {
@@ -291,7 +292,7 @@ function renderQuestions() {
         const item = document.createElement("div");
         item.className = "admin-list-item";
         const diagramBadge = question.image ? `<span class="diagram-badge">Diagram attached</span>` : "";
-        item.innerHTML = `<div><strong>${question.topic}</strong><p class="mb-0">${question.question}</p><small>${question.subject}</small> ${diagramBadge}</div><div class="d-flex gap-2"><button class="secondary-btn nav-action edit-question" type="button">Edit</button><button class="secondary-btn nav-action delete-question" type="button">Delete</button></div>`;
+        item.innerHTML = `<div><strong>${esc(question.topic)}</strong><p class="mb-0">${esc(question.question)}</p><small>${esc(question.subject)}</small> ${diagramBadge}</div><div class="d-flex gap-2"><button class="secondary-btn nav-action edit-question" type="button">Edit</button><button class="secondary-btn nav-action delete-question" type="button">Delete</button></div>`;
         item.querySelector(".edit-question").addEventListener("click", () => loadQuestionIntoForm(question));
         item.querySelector(".delete-question").addEventListener("click", async () => {
             try { await API.adminQuestions("DELETE", { id: question.id }); } catch (_) {}
@@ -306,7 +307,7 @@ function collectNote() { return { subject: document.getElementById("noteSubject"
 async function saveNote(event) { event.preventDefault(); const note = collectNote(); try { await API.adminNotes(editingNoteId ? "PUT" : "POST", { id: editingNoteId, note }); } catch (_) { if (editingNoteId) notesCache = notesCache.map(n => n.id === editingNoteId ? { ...note, id: editingNoteId } : n); else notesCache.push({ ...note, id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) }); } resetNoteForm(); await loadNotes(); renderNotes(); }
 function resetNoteForm() { editingNoteId = ""; document.getElementById("noteForm").reset(); fillSubjectSelects(); document.getElementById("noteSubmitBtn").textContent = "Add Note"; document.getElementById("cancelNoteEdit").style.display = "none"; }
 function loadNoteIntoForm(note) { editingNoteId = note.id; document.getElementById("noteSubject").value = note.subject; document.getElementById("noteTitle").value = note.title; document.getElementById("noteContent").value = note.content; document.getElementById("noteSubmitBtn").textContent = "Save Note"; document.getElementById("cancelNoteEdit").style.display = "inline-block"; }
-function renderNotes() { const list = document.getElementById("noteList"); const session = Storage.getAdminSession(); const notes = notesCache.filter(n => session?.role === "admin" || n.subject === session?.subject); if (!notes.length) { list.innerHTML = `<p class="empty-state">No cloud notes yet.</p>`; return; } list.innerHTML = ""; notes.forEach(note => { const item = document.createElement("div"); item.className = "admin-list-item"; item.innerHTML = `<div><strong>${note.title}</strong><p class="mb-0">${note.subject}</p></div><div class="d-flex gap-2"><button class="secondary-btn nav-action edit-note" type="button">Edit</button><button class="secondary-btn nav-action delete-note" type="button">Delete</button></div>`; item.querySelector(".edit-note").addEventListener("click", () => loadNoteIntoForm(note)); item.querySelector(".delete-note").addEventListener("click", async () => { try { await API.adminNotes("DELETE", { id: note.id }); } catch (_) {} notesCache = notesCache.filter(n => n.id !== note.id); renderNotes(); });         list.appendChild(item);
+function renderNotes() { const list = document.getElementById("noteList"); const session = Storage.getAdminSession(); const notes = notesCache.filter(n => session?.role === "admin" || n.subject === session?.subject); if (!notes.length) { list.innerHTML = `<p class="empty-state">No cloud notes yet.</p>`; return; } list.innerHTML = ""; notes.forEach(note => { const item = document.createElement("div"); item.className = "admin-list-item"; const isTheory = /^ses-theory-/.test(String(note.id || "")); item.innerHTML = `<div><strong>${esc(note.title)}</strong><p class="mb-0">${esc(note.subject)}${isTheory ? " • Theory section" : ""}</p></div><div class="d-flex gap-2"><button class="secondary-btn nav-action edit-note" type="button">Edit</button><button class="secondary-btn nav-action delete-note" type="button">Delete</button></div>`; item.querySelector(".edit-note").addEventListener("click", () => loadNoteIntoForm(note)); item.querySelector(".delete-note").addEventListener("click", async () => { try { await API.adminNotes("DELETE", { id: note.id }); } catch (_) {} notesCache = notesCache.filter(n => n.id !== note.id); renderNotes(); });         list.appendChild(item);
     });
 }
 
@@ -409,7 +410,7 @@ async function saveStudentAccess() {
 async function loadStudents() { try { studentsCache = (await API.adminStudents()).students || []; } catch (_) { studentsCache = Storage.getUsers().map(u => Storage.normalizeUser(u)); } }
 function renderStudentOptions() { const select = document.getElementById("certificateStudent"); select.innerHTML = ""; if (!studentsCache.length) { select.innerHTML = `<option value="">No students yet</option>`; return; } studentsCache.forEach(user => { const option = document.createElement("option"); option.value = user.id || user.name; option.textContent = `${user.profile?.nickname || user.name} - ${user.class || "General"}`; select.appendChild(option); }); }
 function selectedCertificateUser() { const id = document.getElementById("certificateStudent").value; return studentsCache.find(u => (u.id || u.name) === id) || null; }
-function renderCertificate() { const preview = document.getElementById("certificatePreview"); const user = selectedCertificateUser(); const config = Storage.getAppConfig(); const subject = document.getElementById("certificateSubject").value || "Technical Drawing"; if (!user) { preview.innerHTML = `<p class="empty-state">Create or select a student first.</p>`; return; } const normalized = Storage.normalizeUser(user); const photo = Storage.photoFor(normalized); const identity = photo ? `<img class="certificate-photo" src="${photo}" alt="${normalized.name} profile photo">` : `<div class="certificate-avatar">${Storage.avatarFor(normalized)}</div>`; preview.innerHTML = `<article class="certificate"><div class="certificate-border"><div class="certificate-top">${config.appName}</div>${identity}<h2>${config.certificateTitle}</h2><p>This certifies that</p><h1>${normalized.profile?.nickname || normalized.name}</h1><p>has completed achievement work in</p><h3>${subject}</h3><div class="certificate-stats"><span>Best Score: ${normalized.bestScore || 0}%</span><span>Level: ${normalized.level || 1}</span><span>Rank: ${normalized.rankTitle}</span></div><p class="certificate-date">${new Date().toLocaleDateString()}</p></div></article>`; }
+function renderCertificate() { const preview = document.getElementById("certificatePreview"); const user = selectedCertificateUser(); const config = Storage.getAppConfig(); const subject = document.getElementById("certificateSubject").value || "Technical Drawing"; if (!user) { preview.innerHTML = `<p class="empty-state">Create or select a student first.</p>`; return; } const normalized = Storage.normalizeUser(user); const photo = Storage.photoFor(normalized); const identity = photo ? `<img class="certificate-photo" src="${esc(photo)}" alt="${esc(normalized.name)} profile photo">` : `<div class="certificate-avatar">${esc(Storage.avatarFor(normalized))}</div>`; preview.innerHTML = `<article class="certificate"><div class="certificate-border"><div class="certificate-top">${esc(config.appName)}</div>${identity}<h2>${esc(config.certificateTitle)}</h2><p>This certifies that</p><h1>${esc(normalized.profile?.nickname || normalized.name)}</h1><p>has completed achievement work in</p><h3>${esc(subject)}</h3><div class="certificate-stats"><span>Best Score: ${normalized.bestScore || 0}%</span><span>Level: ${normalized.level || 1}</span><span>Rank: ${esc(normalized.rankTitle)}</span></div><p class="certificate-date">${new Date().toLocaleDateString()}</p></div></article>`; }
 async function approveSelectedCertificate() { const user = selectedCertificateUser(); if (!user?.id) return alert("Select a cloud student first."); const subject = document.getElementById("certificateSubject").value || "Technical Drawing"; try { await API.approveCertificate(user.id, subject, true); alert("Certificate approved."); } catch (_) { alert("Could not approve certificate. Check your Cloudflare setup."); } }
 
 
@@ -436,7 +437,7 @@ function renderEvents() {
     list.innerHTML = items.length ? "" : `<p class="empty-state">No live events yet.</p>`;
     items.forEach(e => {
         const item = document.createElement("div"); item.className = "admin-list-item";
-        item.innerHTML = `<div><strong>${e.title}</strong><p class="mb-0">${e.subject} • ${String(e.type).replace("_"," ")}</p><small>${e.prize || "No prize set"}</small></div><button class="secondary-btn nav-action" type="button">End</button>`;
+        item.innerHTML = `<div><strong>${esc(e.title)}</strong><p class="mb-0">${esc(e.subject)} ${esc(String(e.type || "").replace("_"," "))}</p><small>${esc(e.prize || "No prize set")}</small></div><button class="secondary-btn nav-action" type="button">End</button>`;
         item.querySelector("button").addEventListener("click", async () => { try { await API.adminEvents("DELETE", { id: e.id }); } catch (_) {} eventsCache = eventsCache.filter(x => x.id !== e.id); localStorage.setItem("tm_events", JSON.stringify(eventsCache)); renderEvents(); });
         list.appendChild(item);
     });
@@ -457,7 +458,7 @@ function renderAssignments() {
     items.forEach(a => {
         const submissions = a.submissions || [];
         const item = document.createElement("div"); item.className = "admin-list-item assignment-admin-item";
-        item.innerHTML = `<div><strong>${a.title}</strong><p class="mb-0">${a.subject}</p><small>${submissions.length} submission(s)</small>${submissions.slice(0,3).map(s => `<blockquote>${s.student_name || "Student"}: ${String(s.answer || "").slice(0,120)}</blockquote>`).join("")}</div><button class="secondary-btn nav-action" type="button">Close</button>`;
+        item.innerHTML = `<div><strong>${esc(a.title)}</strong><p class="mb-0">${esc(a.subject)}</p><small>${submissions.length} submission(s)</small>${submissions.slice(0,3).map(s => `<blockquote>${esc(s.student_name || "Student")}: ${esc(String(s.answer || "").slice(0,120))}</blockquote>`).join("")}</div><button class="secondary-btn nav-action" type="button">Close</button>`;
         item.querySelector("button").addEventListener("click", async () => { try { await API.adminAssignments("DELETE", { id: a.id }); } catch (_) {} assignmentsCache = assignmentsCache.filter(x => x.id !== a.id); localStorage.setItem("tm_assignments", JSON.stringify(assignmentsCache)); renderAssignments(); });
         list.appendChild(item);
     });

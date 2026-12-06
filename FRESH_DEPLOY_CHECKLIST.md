@@ -9,12 +9,24 @@
 ```bash
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/schema.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_profile.sql
+wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_economy.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_recommendations.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_monster_gradeup.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_final_avatar_diagrams.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_student_access.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_admin_recovery.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_subject.sql
+wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_notes.sql
+```
+
+> Run `upgrade_economy.sql` before deploying. Quiz saving and coin purchases need the `coins` and `feature_unlocks` columns.
+
+> `upgrade_ses_notes.sql` seeds the SES theory sections as editable cloud notes. It is optional for reading (the Library Theory tab falls back to bundled data) but needed before staff can edit theory from the control center. Regenerate it with `node scripts/seed-ses-theory-notes.cjs` whenever `data/ses-theory.js` changes.
+
+If you change `data/*.js` quiz banks, regenerate the server answer-key map and redeploy:
+
+```bash
+node scripts/build-question-key.cjs
 ```
 
 6. Set secrets in Cloudflare Pages:
@@ -24,6 +36,7 @@ wrangler pages secret put ADMIN_USERNAME
 wrangler pages secret put ADMIN_PASSWORD
 wrangler pages secret put ADMIN_DISPLAY_NAME
 wrangler pages secret put ADMIN_RECOVERY_EMAIL   # default mendysam32@gmail.com
+wrangler pages secret put APP_ORIGIN             # e.g. https://tech-monster.pages.dev
 # Optional email sending:
 wrangler pages secret put EMAIL_FROM             # e.g. Tech Monster <noreply@yourdomain.com>
 # Optional fallback provider:
