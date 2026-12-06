@@ -1,5 +1,7 @@
 // Tech Monster – Past Papers Catalog
-// Technical Drawing papers extracted from GABECE compendium (2002-2026). Other subjects scaffolded for future expansion.
+// Technical Drawing papers extracted from GABECE compendium (2002-2026). SES objective
+// papers (1996-2022) come from the GABECE SES revision book. Other subjects scaffolded
+// for future expansion.
 // Questions source: window.Questions (data/questions.js = 292 Qs ordered chronologically, 2002 -> 2021). Offsets derived from docx totals.
 // If dedicated per-year files exist they override slicing via window.PaperBank.
 // Papers are capped at MAX_PAPER_QUESTIONS — larger official papers show their first MAX_PAPER_QUESTIONS questions only.
@@ -46,7 +48,40 @@ const PaperTotals = {
   // Scaffolds – fill when notes/books for other subjects land in data/
   "Maths": [],
   "Science": [],
-  "SES": []
+  // SES objective papers imported from "GABECE_SES_Complete_Revision_Book.docx".
+  // The book re-arranges every year into a 40-question Paper 1 with its answer key
+  // at the end of the paper. A handful of questions whose options were destroyed
+  // in the source are omitted, so 2003, 2016 and 2018 serve 39 questions and 2012
+  // serves 38. Totals are the real servable counts in data/ses-papers.js, never a
+  // guess.
+  "SES": [
+    { year: 1996, total: 40, bank: true, reserve: 0 },
+    { year: 1997, total: 40, bank: true, reserve: 0 },
+    { year: 1998, total: 40, bank: true, reserve: 0 },
+    { year: 1999, total: 40, bank: true, reserve: 0 },
+    { year: 2000, total: 40, bank: true, reserve: 0 },
+    { year: 2001, total: 40, bank: true, reserve: 0 },
+    { year: 2002, total: 40, bank: true, reserve: 0 },
+    { year: 2003, total: 39, bank: true, reserve: 0 },
+    { year: 2004, total: 40, bank: true, reserve: 0 },
+    { year: 2005, total: 40, bank: true, reserve: 0 },
+    { year: 2006, total: 40, bank: true, reserve: 0 },
+    { year: 2007, total: 40, bank: true, reserve: 0 },
+    { year: 2009, total: 40, bank: true, reserve: 0 },
+    { year: 2010, total: 40, bank: true, reserve: 0 },
+    { year: 2011, total: 40, bank: true, reserve: 0 },
+    { year: 2012, total: 38, bank: true, reserve: 0 },
+    { year: 2013, total: 40, bank: true, reserve: 0 },
+    { year: 2014, total: 40, bank: true, reserve: 0 },
+    { year: 2015, total: 40, bank: true, reserve: 0 },
+    { year: 2016, total: 39, bank: true, reserve: 0 },
+    { year: 2017, total: 40, bank: true, reserve: 0 },
+    { year: 2018, total: 39, bank: true, reserve: 0 },
+    { year: 2019, total: 40, bank: true, reserve: 0 },
+    { year: 2020, total: 40, bank: true, reserve: 0 },
+    { year: 2021, total: 40, bank: true, reserve: 0 },
+    { year: 2022, total: 40, bank: true, reserve: 0 }
+  ]
 };
 
 const MAX_PAPER_QUESTIONS = 80;
