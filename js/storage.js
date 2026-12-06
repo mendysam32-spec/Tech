@@ -68,12 +68,80 @@ const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 const TM_MAX_SAVED_ACCOUNTS = 3;
 
 const Storage = {
+    TM_DEFAULT_PROFILE,
+
     getUsers() {
         return JSON.parse(localStorage.getItem("tm_users")) || [];
     },
 
     saveUsers(users) {
         localStorage.setItem("tm_users", JSON.stringify(users));
+    },
+
+    // Escape untrusted values before putting them into an HTML template.
+    escapeHTML(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+    },
+
+    // Stable fingerprint for bundled offline questions. The server keeps the
+    // matching answer-key map, so a client cannot award itself marks by only
+    // flipping a "correct" flag. Keep this identical to scripts/build-question-key.cjs.
+    questionKey(question) {
+        const q = question || {};
+        const parts = [q.question, ...(Array.isArray(q.options) ? q.options : [])];
+        const text = parts
+            .map(part => String(part == null ? "" : part).replace(/\s+/g, " ").trim().toLowerCase())
+            .join("\u001f");
+        let h1 = 0x811c9dc5;
+        let h2 = 0x1000193;
+        for (let i = 0; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            h1 = Math.imul(h1 ^ code, 0x01000193);
+            h2 = Math.imul(h2 ^ code, 0x85ebca6b);
+        }
+        return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+    },
+
+    normalizeFeatureUnlocks(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+        const unlocks = {};
+        Object.entries(value).forEach(([id, expiry]) => {
+            const when = Number(expiry);
+            if (id && Number.isFinite(when) && when > 0) unlocks[String(id).slice(0, 40)] = when;
+        });
+        return unlocks;
+    },
+
+    // Adopt a server user while preserving the offline password and any
+    // unlocks that were purchased while offline. Coins are server-owned.
+    adoptServerUser(serverUser) {
+        if (!serverUser) return null;
+        const key = this.accountKey(serverUser);
+        const current = this.getCurrentUser();
+        const existing = key ? this.findUserByAccountKey(key) : null;
+        const sameAsCurrent = current && key && this.accountKey(current) === key;
+        const local = existing || (sameAsCurrent ? current : null);
+        const merged = this.normalizeUser({
+            ...(local || {}),
+            ...serverUser,
+            coins: Number(serverUser.coins ?? local?.coins ?? 0),
+            featureUnlocks: {
+                ...this.normalizeFeatureUnlocks(local?.featureUnlocks),
+                ...this.normalizeFeatureUnlocks(serverUser.featureUnlocks)
+            },
+            password: serverUser.password || local?.password || "",
+            profile: { ...TM_DEFAULT_PROFILE, ...(local?.profile || {}), ...(serverUser.profile || {}) }
+        });
+        this.setCurrentUser(merged);
+        if (key) {
+            const users = this.getUsers();
+            const index = users.findIndex(u => this.accountKey(u) === key);
+            if (index >= 0) users[index] = merged; else users.push(merged);
+            this.saveUsers(users);
+        }
+        return merged;
     },
 
     // --- Saved accounts (up to 3 profiles on this device) ---
@@ -222,6 +290,15 @@ const Storage = {
     clearSession() {
         localStorage.removeItem("tm_currentUser");
         localStorage.removeItem("tm_sessionToken");
+        localStorage.removeItem("tm_staffToken");
+        localStorage.removeItem("tm_adminSession");
+        // Drop per-account API caches so one student cannot see another
+        // student's cached notes, questions or dashboard data offline.
+        try {
+            Object.keys(localStorage)
+                .filter(key => key.startsWith("tm_api_"))
+                .forEach(key => localStorage.removeItem(key));
+        } catch (_) {}
     },
 
     getAdminSession() {
@@ -288,7 +365,7 @@ const Storage = {
             streak: Number(user.streak || 0),
             dailyQuizCount: Number(user.dailyQuizCount || 0),
             lastPlayedDate: user.lastPlayedDate || "",
-            featureUnlocks: user.featureUnlocks || {},
+            featureUnlocks: this.normalizeFeatureUnlocks(user.featureUnlocks),
             profile,
             badges: Array.isArray(user.badges) ? user.badges : [],
             topicStats: user.topicStats || {},
@@ -375,13 +452,13 @@ const Storage = {
     saveUserAccess(user, allowedSubjects) {
         const list = Array.isArray(allowedSubjects) ? allowedSubjects.filter(Boolean) : [];
         const nextUser = { ...user, allowedSubjects: this.normalizeAllowedSubjects(list) };
+        const key = this.accountKey(user);
         const users = this.getUsers().map(u =>
-            (u.username || u.name) === (user.username || user.name) && (u.class || u.studentClass || "") === (user.class || user.studentClass || "")
-                ? nextUser : u
+            this.accountKey(u) === key ? nextUser : u
         );
         this.saveUsers(users);
         const current = this.getCurrentUser();
-        if (current && (current.username || current.name) === (user.username || user.name) && (current.class || "") === (user.class || "")) {
+        if (current && this.accountKey(current) === key) {
             this.setCurrentUser({ ...current, allowedSubjects: nextUser.allowedSubjects });
         }
         return nextUser;
@@ -448,13 +525,18 @@ const Storage = {
         target.className = `${target.className.replace(/has-photo/g, "").trim()} ${sizeClass}`.trim();
         target.style.fontSize = "";
         if (photo) {
-            target.classList.add("has-photo");
-            target.innerHTML = `<img src="${photo}" alt="${user.name || "Student"} profile photo">`;
-        } else {
+            const safePhoto = /^(?:data:image\/|https?:\/\/)/i.test(photo) ? this.escapeHTML(photo) : "";
+            if (safePhoto) {
+                target.classList.add("has-photo");
+                target.innerHTML = `<img src="${safePhoto}" alt="${this.escapeHTML(user.name || "Student")} profile photo">`;
+                return;
+            }
+        }
+        {
             const avatar = this.avatarFor(user);
             const found = TM_AVATARS.find(a => a.id === avatar) || TM_AVATARS[0];
             target.classList.add("has-photo");
-            target.innerHTML = `<img src="${found.image}" alt="${found.name}">`;
+            target.innerHTML = `<img src="${found.image}" alt="${this.escapeHTML(found.name)}">`;
         }
     },
 
@@ -583,8 +665,10 @@ const Storage = {
         user.avatar = user.profile.avatar;
         this.setCurrentUser(user);
 
-        const users = this.getUsers().filter(u => !(u.name === user.name && (u.class || u.studentClass) === user.class));
-        users.push(user);
+        const key = this.accountKey(user);
+        const users = this.getUsers();
+        const index = users.findIndex(u => this.accountKey(u) === key);
+        if (index >= 0) users[index] = user; else users.push(user);
         this.saveUsers(users);
         return user;
     },
@@ -613,8 +697,9 @@ const Storage = {
         currentUser.badges = this.unlockedBadges(currentUser);
         currentUser.rankTitle = this.rankTitle(currentUser);
 
-        users = users.filter(u => !(u.name === currentUser.name && (u.class || u.studentClass) === currentUser.class));
-        users.push(currentUser);
+        const key = this.accountKey(currentUser);
+        const index = users.findIndex(u => this.accountKey(u) === key);
+        if (index >= 0) users[index] = currentUser; else users.push(currentUser);
         this.saveUsers(users);
         this.setCurrentUser(currentUser);
         return currentUser;
@@ -630,9 +715,8 @@ const Storage = {
         const user = this.getCurrentUser();
         if (!user) return null;
         user.coins = Number(user.coins || 0) + Number(amount);
-        const users = this.getUsers().map(u =>
-            (u.name === user.name && (u.class || u.studentClass) === user.class) ? user : u
-        );
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
         this.saveUsers(users);
         this.setCurrentUser(user);
         return user;
@@ -644,9 +728,8 @@ const Storage = {
         const current = Number(user.coins || 0);
         if (current < Number(amount)) return false;
         user.coins = current - Number(amount);
-        const users = this.getUsers().map(u =>
-            (u.name === user.name && (u.class || u.studentClass) === user.class) ? user : u
-        );
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
         this.saveUsers(users);
         this.setCurrentUser(user);
         return true;
@@ -671,6 +754,12 @@ const Storage = {
             const log = JSON.parse(localStorage.getItem("tm_levelLog") || "[]");
             log.push({ from: fromLevel, to: toLevel, coins, at: Date.now() });
             localStorage.setItem("tm_levelLog", JSON.stringify(log.slice(-50)));
+            localStorage.setItem("tm_pendingLevelUp", JSON.stringify({
+                account: this.accountKey(this.getCurrentUser()),
+                from: Number(fromLevel) || 1,
+                to: Number(toLevel) || 0,
+                coins: Number(coins) || 0
+            }));
         } catch (_) {}
     },
 
@@ -679,14 +768,18 @@ const Storage = {
     pendingLevelUp(user) {
         const u = user || this.getCurrentUser();
         if (!u) return null;
-        const level = Number(u.level || 1);
-        const log = JSON.parse(localStorage.getItem("tm_levelLog") || "[]");
-        const already = log.some(entry => Number(entry.to) === level);
-        if (already || level < 2) return null;
-        const prev = log[log.length - 1];
-        const from = prev ? Number(prev.to) : level - 1;
-        const coins = u.coins ? Number(u.coins) : 0;
-        return { leveledUp: true, from, to: level, coins };
+        let pending = null;
+        try { pending = JSON.parse(localStorage.getItem("tm_pendingLevelUp") || "null"); } catch (_) {}
+        if (!pending || Number(pending.to || 0) < 2) return null;
+        // Do not show another account's level-up on a shared device.
+        const currentKey = this.accountKey(u);
+        if (pending.account && currentKey && pending.account !== currentKey) return null;
+        return {
+            leveledUp: true,
+            from: Number(pending.from || Math.max(1, Number(pending.to) - 1)),
+            to: Number(pending.to),
+            coins: Number(pending.coins || 0)
+        };
     },
 
     // --- Purchasable feature unlocks (coin-funded, time-limited) ---
@@ -702,7 +795,42 @@ const Storage = {
         return expiry > 0 && Date.now() < expiry;
     },
 
-    unlockFeature(featureId, coins) {
+    async unlockFeature(featureId, coins) {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "No user logged in." };
+        const priceMap = FEATURE_PRICES[featureId];
+        if (!priceMap) return { success: false, error: "Unknown feature." };
+        if (!Object.prototype.hasOwnProperty.call(priceMap, coins)) {
+            return { success: false, error: "Invalid coin amount." };
+        }
+
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        if (!offline && typeof API !== "undefined" && typeof API.unlockFeature === "function") {
+            try {
+                const data = await API.unlockFeature(featureId, coins);
+                if (data?.user) this.adoptServerUser(data.user);
+                if (data?.success === false || data?.error) {
+                    return { success: false, error: data.error || "Could not unlock this feature." };
+                }
+                return {
+                    success: true,
+                    months: data?.months || priceMap[coins],
+                    expiry: data?.expiry,
+                    coinsRemaining: this.getCoins()
+                };
+            } catch (error) {
+                const status = Number(error?.status || 0);
+                if (status >= 400 && status < 500) {
+                    return { success: false, error: error.message || "Could not unlock this feature." };
+                }
+                // Network failure: keep the purchase available offline. The API
+                // layer queues the request and the server validates it on replay.
+            }
+        }
+        return this.unlockFeatureLocal(featureId, coins);
+    },
+
+    unlockFeatureLocal(featureId, coins) {
         const user = this.getCurrentUser();
         if (!user) return { success: false, error: "No user logged in." };
         const priceMap = FEATURE_PRICES[featureId];
@@ -715,15 +843,15 @@ const Storage = {
             return { success: false, error: "Not enough gold coins." };
         }
         const months = priceMap[coins];
-        const expiry = Date.now() + months * MONTH_MS;
+        const currentExpiry = Number(this.normalizeFeatureUnlocks(user.featureUnlocks)[featureId] || 0);
+        const expiry = Math.max(Date.now(), currentExpiry) + months * MONTH_MS;
         user.coins = currentCoins - Number(coins);
-        user.featureUnlocks = { ...(user.featureUnlocks || {}), [featureId]: expiry };
+        user.featureUnlocks = { ...this.normalizeFeatureUnlocks(user.featureUnlocks), [featureId]: expiry };
 
-        const users = this.getUsers().map(u =>
-            (u.name === user.name && (u.class || u.studentClass) === user.class) ? user : u
-        );
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
         this.saveUsers(users);
         this.setCurrentUser(user);
-        return { success: true, months, expiry, coinsRemaining: user.coins };
+        return { success: true, months, expiry, coinsRemaining: user.coins, user };
     }
 };

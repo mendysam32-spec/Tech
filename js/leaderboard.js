@@ -58,7 +58,8 @@ function renderHall(list, pills, users, activeSubject) {
         avatar.className = "hall-avatar";
         Storage.renderIdentity(avatar, normalized);
         const label = document.createElement("span");
-        label.innerHTML = `<strong>${index + 1}. ${normalized.profile?.nickname || normalized.name}</strong><small>${normalized.class || ""}</small>`;
+        const esc = v => Storage.escapeHTML(v);
+        label.innerHTML = `<strong>${index + 1}. ${esc(normalized.profile?.nickname || normalized.name)}</strong><small>${esc(normalized.class || "")}</small>`;
         identity.appendChild(avatar);
         identity.appendChild(label);
         const score = document.createElement("strong");

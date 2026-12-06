@@ -222,28 +222,11 @@ document.addEventListener("DOMContentLoaded", () => {
             recoverMessage.textContent = "Sending recovery email…";
             try {
                 const data = await API.adminRecover(email);
-                recoverMessage.style.color = "#059669";
-                if (data.magicLink) {
-                    recoverMessage.innerHTML = `${escapeHtmlLocal(data.message || "Recovery link generated.")}<br><a href="${escapeHtmlLocal(data.magicLink)}" class="tm-link">Click to login instantly</a> <small>(valid 15 min)</small>`;
-                    // Auto-login if token present and email not delivered (dev fallback)
-                    if (data.token) {
-                        try {
-                            const v = await API.adminRecoverVerify(data.token);
-                            if (v.staffToken) {
-                                localStorage.setItem("tm_staffToken", v.staffToken);
-                                Storage.setAdminSession(v.staff);
-                                recoverMessage.textContent = "Magic link verified — redirecting…";
-                                window.location.href = "admin.html";
-                                return;
-                            }
-                        } catch (_) {}
-                    }
-                } else {
-                    recoverMessage.textContent = data.message || "Recovery email sent. Check inbox and spam folder.";
-                }
+                recoverMessage.style.color = data?.ok ? "#059669" : "#b45309";
+                recoverMessage.textContent = data?.message || data?.error || "If configured, a recovery link has been sent. Check your inbox and spam folder.";
             } catch (err) {
                 recoverMessage.style.color = "#b45309";
-                recoverMessage.textContent = err.message || "Could not send recovery email.";
+                recoverMessage.textContent = "Could not send recovery email. Please try again later.";
             } finally {
                 recoverBtn.disabled = false;
                 recoverBtn.textContent = "Send recovery email";
@@ -276,8 +259,6 @@ document.addEventListener("DOMContentLoaded", () => {
             msg.textContent = err.message || "Recovery link invalid or expired.";
         }
     })();
-
-    function escapeHtmlLocal(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -312,18 +293,41 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const remembered = Storage.rememberAccount(data.user, password);
+            let serverUser = data.user;
+            Storage.setSession(data.sessionToken);
+            // Coins earned before the D1 economy existed live only on this
+            // device. Upload them once, while the server balance is still empty.
+            const localUser = Storage.findUserByAccountKey(Storage.accountKey(serverUser));
+            const localUnlocks = Storage.normalizeFeatureUnlocks(localUser?.featureUnlocks);
+            const serverUnlocks = Storage.normalizeFeatureUnlocks(serverUser.featureUnlocks);
+            const localCoins = Number(localUser?.coins || 0);
+            if (localUser && Number(serverUser.coins || 0) === 0 && !Object.keys(serverUnlocks).length &&
+                (localCoins > 0 || Object.keys(localUnlocks).length)) {
+                try {
+                    const migrated = await API.migrateEconomy(localCoins, localUnlocks);
+                    if (migrated?.user) serverUser = migrated.user;
+                } catch (_) {}
+            }
+
+            const remembered = Storage.rememberAccount(serverUser, password);
             if (!remembered.success) {
                 msg.style.color = "#dc2626";
                 msg.textContent = remembered.error || "Could not save this account.";
                 return;
             }
-            Storage.setCurrentUser(data.user);
-            Storage.setSession(data.sessionToken);
+            Storage.setCurrentUser(Storage.findUserByAccountKey(remembered.key) || serverUser);
             window.location.href = "dashboard.html";
         } catch (error) {
             if (loginMode === "admin") {
                 msg.textContent = "Admin/teacher login needs Cloudflare D1 and secrets. Check ADMIN_USERNAME, ADMIN_PASSWORD, and the DB binding.";
+                return;
+            }
+
+            const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+            const rejected = Number(error?.status || 0) >= 400 && Number(error?.status || 0) < 500;
+            if (!offline && rejected) {
+                msg.style.color = "#dc2626";
+                msg.textContent = error.message || "Login failed. Check your username and password.";
                 return;
             }
 
@@ -361,7 +365,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 msg.textContent = remembered.error || "Could not save this account.";
                 return;
             }
-            Storage.setCurrentUser(existingUser);
+            Storage.setCurrentUser(Storage.findUserByAccountKey(Storage.accountKey(existingUser)) || existingUser);
             if (window.Sync) window.Sync.enqueue({ path: "/unified-login", method: "POST", body: JSON.stringify({ username, password }) });
             window.location.href = "dashboard.html";
         }

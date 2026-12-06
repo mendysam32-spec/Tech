@@ -28,6 +28,12 @@ window.Sync = {
         try { return JSON.parse(localStorage.getItem(SYNC_STATUS_KEY) || "{}"); } catch (_) { return {}; }
     },
     async flush() {
+        if (this._flushing) return { flushed: 0, pending: this.queue().length, busy: true };
+        this._flushing = true;
+        try { return await this._flushOnce(); }
+        finally { this._flushing = false; }
+    },
+    async _flushOnce() {
         if (typeof navigator === "undefined" || navigator.onLine === false) {
             this.setStatus({ pending: this.queue().length, offline: true });
             return { flushed: 0, pending: this.queue().length, offline: true };
@@ -47,9 +53,10 @@ window.Sync = {
         for (const item of q) {
             try {
                 const headers = { "Content-Type": "application/json", ...(item.headers || {}) };
-                if (curToken) headers.Authorization = `Bearer ${curToken}`;
-                if (curStaffToken) headers.Authorization = `Bearer ${curStaffToken}`;
-                const init = { method: item.method || "POST", headers };
+                const isStaffPath = /^\/admin(\/|$)/.test(item.path || "") || /^\/api\/admin(\/|$)/.test(item.path || "");
+                const authToken = isStaffPath ? curStaffToken : curToken;
+                if (authToken) headers.Authorization = `Bearer ${authToken}`;
+                const init = { method: item.method || "POST", headers, keepalive: true };
                 if (item.body) init.body = item.body;
                 const apiBase = (window.API && (API.remoteBase || API.base)) || "/api";
                 const res = await fetch(apiBase + item.path, init);
@@ -63,7 +70,7 @@ window.Sync = {
                         localStorage.setItem("tm_sessionToken", curToken);
                     }
                     if (data.user) this.storeSyncedUser(data.user);
-                } else if (data.user && (item.path === "/score" || item.path === "/profile")) {
+                } else if (data.user && (item.path === "/score" || item.path === "/profile" || item.path === "/economy")) {
                     // Keep the device copy matching the server after replaying
                     // offline progress, so later online reads stay consistent.
                     this.storeSyncedUser(data.user);
@@ -80,6 +87,9 @@ window.Sync = {
     },
     storeSyncedUser(user) {
         if (!user) return;
+        if (typeof Storage !== "undefined" && Storage.adoptServerUser) {
+            try { Storage.adoptServerUser(user); return; } catch (_) {}
+        }
         if (typeof Storage !== "undefined" && Storage.setCurrentUser) {
             try { Storage.setCurrentUser(user); return; } catch (_) {}
         }

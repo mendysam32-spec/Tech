@@ -45,9 +45,14 @@ const API = {
         const isWrite = method === "POST" || method === "PUT" || method === "DELETE";
         const offline = typeof navigator !== "undefined" && navigator.onLine === false;
 
+        const parseBody = () => {
+            if (!cleanOptions.body) return null;
+            try { return JSON.parse(cleanOptions.body); } catch (_) { return null; }
+        };
+
         // --- Electron, and Android offline, use local data directly ---
         if ((this.isElectron || (this.isNative && offline)) && !method.startsWith("OPTIONS")) {
-            const localResult = this.handleLocal(path, method, cleanOptions.body ? JSON.parse(cleanOptions.body) : null);
+            const localResult = this.handleLocal(path, method, parseBody());
             if (localResult !== null) {
                 if (isWrite && navigator.onLine === false && window.Sync) {
                     try {
@@ -74,11 +79,27 @@ const API = {
             status = response.status;
             let data = {};
             try { data = await response.json(); } catch (_) {}
-            if (!response.ok) throw new Error(data.error || "Request failed");
+            if (!response.ok) {
+                const error = new Error(data.error || "Request failed");
+                error.status = response.status;
+                throw error;
+            }
 
-            // Cache GET responses in localStorage for offline use
-            if (method === "GET" && response.ok) {
+            // Cache public GET responses for offline use. Never cache staff or
+            // admin responses: they are user-specific and can leak between accounts.
+            const isAdminPath = /^\/admin(\/|$)/.test(path) || /^\/api\/admin(\/|$)/.test(path);
+            if (method === "GET" && response.ok && !isAdminPath && !options.staff) {
                 try { localStorage.setItem("tm_api_" + path.replace(/\W/g, "_"), JSON.stringify(data)); } catch (_) {}
+                const subject = this.extractSubject(path);
+                if (path.startsWith("/questions") && Array.isArray(data.questions)) {
+                    localStorage.setItem("tm_api_questions" + (subject ? "_" + subject : ""), JSON.stringify(data.questions));
+                } else if (path.startsWith("/notes") && Array.isArray(data.notes)) {
+                    localStorage.setItem("tm_api_notes" + (subject ? "_" + subject : ""), JSON.stringify(data.notes));
+                } else if (path.startsWith("/events") && Array.isArray(data.events)) {
+                    localStorage.setItem("tm_api_events" + (subject ? "_" + subject : ""), JSON.stringify(data.events));
+                } else if (path.startsWith("/assignments") && Array.isArray(data.assignments)) {
+                    localStorage.setItem("tm_api_assignments" + (subject ? "_" + subject : ""), JSON.stringify(data.assignments));
+                }
             }
             return data;
         } catch (err) {
@@ -98,9 +119,15 @@ const API = {
             }
             // For Electron and the Android app, fall back to bundled/local data
             if (this.isElectron || this.isNative) {
-                const localResult = this.handleLocal(path, method, cleanOptions.body ? JSON.parse(cleanOptions.body) : null);
+                const localResult = this.handleLocal(path, method, parseBody());
                 if (localResult !== null) return localResult;
             }
+            if (!(err instanceof Error)) {
+                const error = new Error(String(err || "Request failed"));
+                error.status = status;
+                throw error;
+            }
+            if (err.status === undefined) err.status = status;
             throw err;
         }
     },
@@ -112,19 +139,26 @@ const API = {
         // --- GET endpoints ---
         if (method === "GET") {
             if (cleanPath === "/config") {
-                return Storage ? Storage.getAppConfig() : { appName: "Tech Monster", passingScore: 70 };
+                return typeof Storage !== "undefined" ? Storage.getAppConfig() : { appName: "Tech Monster", passingScore: 70 };
             }
             if (cleanPath === "/leaderboard") {
-                const users = Storage ? Storage.getUsers() : [];
+                const users = typeof Storage !== "undefined" ? Storage.getUsers() : [];
                 return { users: users.sort((a, b) => (b.bestScore || 0) - (a.bestScore || 0)).slice(0, 20) };
             }
             if (cleanPath === "/subjects") {
                 const subjects = new Set(["Technical Drawing", "English", "Maths", "Science", "SES"]);
-                if (Storage) {
+                if (typeof Storage !== "undefined") {
                     const user = Storage.getCurrentUser();
                     if (user?.allowedSubjects) user.allowedSubjects.forEach(s => subjects.add(s));
                 }
                 return { subjects: Array.from(subjects) };
+            }
+            if (cleanPath === "/economy") {
+                const user = typeof Storage !== "undefined" ? Storage.getCurrentUser() : null;
+                return {
+                    coins: Number(user?.coins || 0),
+                    featureUnlocks: user?.featureUnlocks || {}
+                };
             }
             if (cleanPath === "/questions") {
                 const subject = this.extractSubject(path);
@@ -150,18 +184,31 @@ const API = {
                 return this.localLogin(body);
             }
             if (cleanPath === "/score") {
-                if (Storage && Storage.updateLocalStats) {
+                if (typeof Storage !== "undefined" && Storage.updateLocalStats) {
                     const user = Storage.updateLocalStats(body.score, body.topicResults, body.subject);
-                    return { success: true, user };
+                    return { success: true, local: true, user };
                 }
-                return { success: true };
+                return { success: true, local: true };
             }
             if (cleanPath === "/profile") {
-                if (Storage && Storage.applyProfile) {
+                if (typeof Storage !== "undefined" && Storage.applyProfile) {
                     const user = Storage.applyProfile(body.profile);
                     return { success: true, user };
                 }
                 return { success: true };
+            }
+            if (cleanPath === "/economy") {
+                if (typeof Storage === "undefined") return { success: false, error: "Storage unavailable" };
+                if (body?.action === "migrate") {
+                    return { success: true, local: true, migrated: false, user: Storage.getCurrentUser() };
+                }
+                if (body?.action === "unlock") {
+                    const result = Storage.unlockFeatureLocal(body.featureId, body.coins);
+                    return result.success
+                        ? { success: true, local: true, months: result.months, expiry: result.expiry, user: result.user }
+                        : result;
+                }
+                return { success: false, error: "Unknown economy action." };
             }
             if (cleanPath === "/assignments") {
                 // Save assignment submission locally
@@ -183,9 +230,11 @@ const API = {
     getQuestions(subject) {
         const key = "tm_api_questions" + (subject ? "_" + subject : "");
         const cached = localStorage.getItem(key);
-        if (cached) return { questions: JSON.parse(cached) };
+        if (cached) {
+            try { return { questions: JSON.parse(cached) }; } catch (_) {}
+        }
 
-        const keyName = subject ? String(subject).toLowerCase() : "technical drawing";
+        const keyName = subject ? String(subject).trim().toLowerCase() : "technical drawing";
         const banks = {
             "technical drawing": typeof Questions !== "undefined" ? Questions : null,
             english: typeof EnglishQuestions !== "undefined" ? EnglishQuestions : null,
@@ -201,13 +250,23 @@ const API = {
     getNotes(subject) {
         const key = "tm_api_notes" + (subject ? "_" + subject : "");
         const cached = localStorage.getItem(key);
-        if (cached) return { notes: JSON.parse(cached) };
+        if (cached) {
+            try { return { notes: JSON.parse(cached) }; } catch (_) {}
+        }
 
         let notes = [];
-        const globalName = this.NOTES_GLOBALS[subject.toLowerCase().replace(/\s/g, "")];
+        const normalized = String(subject || "").trim().toLowerCase();
+        const globalName = this.NOTES_GLOBALS[normalized] || this.NOTES_GLOBALS[normalized.replace(/\s+/g, "")];
         if (globalName && window[globalName]) {
             const g = window[globalName];
-            notes = Array.isArray(g) ? g : (g.notes || []);
+            if (Array.isArray(g)) notes = g;
+            else if (Array.isArray(g.notes)) notes = g.notes;
+            else if (g && typeof g === "object") {
+                notes = Object.entries(g).map(([id, value]) => ({
+                    title: value?.chapter || value?.title || id,
+                    content: value?.text || ""
+                })).filter(note => note.content);
+            }
         }
         return { notes };
     },
@@ -215,57 +274,56 @@ const API = {
     getLocalData(type, subject, def) {
         const key = `tm_api_${type}${subject ? "_" + subject : ""}`;
         const cached = localStorage.getItem(key);
-        if (cached) return { [type]: JSON.parse(cached) };
+        if (cached) {
+            try { return { [type]: JSON.parse(cached) }; } catch (_) {}
+        }
         return { [type]: def };
     },
 
     localLogin(body) {
-        if (!Storage) return { error: "Storage unavailable" };
+        if (typeof Storage === "undefined") return { error: "Storage unavailable" };
         const users = Storage.getUsers();
-        const name = body.name || body.username;
-        const password = body.password;
-        const studentClass = body.studentClass || "";
+        const name = String(body.name || body.username || "").trim();
+        const password = String(body.password || "");
+        const studentClass = String(body.studentClass || "").trim();
+        const key = Storage.accountKey(name);
 
-        // Try existing user
-        let user = users.find(u =>
-            (u.username || u.name) === name &&
-            (u.class || u.studentClass || "") === studentClass &&
-            u.password === password
-        );
-
-        if (!user) {
-            // Auto-create student account
-            user = {
-                name,
-                username: name,
-                studentClass,
-                class: studentClass,
-                password,
-                xp: 0,
-                level: 1,
-                coins: 0,
-                bestScore: 0,
-                totalQuizzes: 0,
-                streak: 0,
-                badges: [],
-                topicStats: {},
-                allowedSubjects: null,
-                profile: { ...Storage.TM_DEFAULT_PROFILE },
-                createdAt: Date.now()
-            };
-            users.push(user);
-            Storage.saveUsers(users);
+        const existing = users.find(u => Storage.accountKey(u) === key);
+        if (existing) {
+            if (existing.password && existing.password !== password) {
+                return { error: "Wrong password for this account." };
+            }
+            Storage.setCurrentUser(existing);
+            const token = "tm_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+            Storage.setSession(token);
+            return { success: true, user: Storage.normalizeUser(existing), sessionToken: token };
         }
 
+        // New local account (only when the username does not exist yet).
+        const user = {
+            name,
+            username: name,
+            studentClass: studentClass || "General",
+            class: studentClass || "General",
+            password,
+            xp: 0,
+            level: 1,
+            coins: 0,
+            bestScore: 0,
+            totalQuizzes: 0,
+            streak: 0,
+            badges: [],
+            topicStats: {},
+            allowedSubjects: null,
+            profile: { ...Storage.TM_DEFAULT_PROFILE },
+            createdAt: Date.now()
+        };
+        users.push(user);
+        Storage.saveUsers(users);
         Storage.setCurrentUser(user);
         const token = "tm_" + Date.now() + "_" + Math.random().toString(36).slice(2);
         Storage.setSession(token);
-
-        return {
-            success: true,
-            user: Storage.normalizeUser(user),
-            sessionToken: token
-        };
+        return { success: true, user: Storage.normalizeUser(user), sessionToken: token };
     },
 
     // --- Background remote sync (when remoteBase configured) ---
@@ -274,7 +332,8 @@ const API = {
             const headers = { "Content-Type": "application/json", ...(cleanOptions.headers || {}) };
             const token = localStorage.getItem("tm_sessionToken");
             const staffToken = localStorage.getItem("tm_staffToken");
-            if (staffToken) headers.Authorization = `Bearer ${staffToken}`;
+            const isStaffPath = /^\/admin(\/|$)/.test(path) || /^\/api\/admin(\/|$)/.test(path);
+            if (isStaffPath && staffToken) headers.Authorization = `Bearer ${staffToken}`;
             else if (token) headers.Authorization = `Bearer ${token}`;
             await fetch(this.remoteBase + path, { ...cleanOptions, headers });
         } catch (_) {}
@@ -292,6 +351,13 @@ const API = {
     },
     async saveScore(score, topicResults = [], subject = "") {
         return this.request("/score", { method: "POST", body: JSON.stringify({ score, topicResults, subject }) });
+    },
+    async economy() { return this.request("/economy"); },
+    async unlockFeature(featureId, coins) {
+        return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "unlock", featureId, coins }) });
+    },
+    async migrateEconomy(coins, featureUnlocks) {
+        return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "migrate", coins, featureUnlocks }) });
     },
     async saveProfile(profile) {
         return this.request("/profile", { method: "POST", body: JSON.stringify({ profile }) });
@@ -339,8 +405,3 @@ const API = {
         return this.request("/admin/recover-verify", { method: "POST", body: JSON.stringify({ token }) });
     }
 };
-
-// Expose TM_DEFAULT_PROFILE for localLogin
-if (typeof Storage !== "undefined" && Storage.TM_DEFAULT_PROFILE) {
-    API.localLoginProto = Storage.TM_DEFAULT_PROFILE;
-}

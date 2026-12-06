@@ -119,7 +119,13 @@
       overlay.addEventListener("click", toggleClose);
       closeBtn.addEventListener("click", toggleClose);
       logoutBtn.addEventListener("click", () => {
-        try { Storage.clearSession(); } catch { localStorage.removeItem("tm_currentUser"); localStorage.removeItem("tm_sessionToken"); }
+        try { Storage.clearSession(); } catch {
+          localStorage.removeItem("tm_currentUser");
+          localStorage.removeItem("tm_sessionToken");
+          localStorage.removeItem("tm_staffToken");
+          localStorage.removeItem("tm_adminSession");
+          Object.keys(localStorage).filter(key => key.startsWith("tm_api_")).forEach(key => localStorage.removeItem(key));
+        }
         location.href = "index.html";
       });
       // initial state: desktop open by default, mobile closed; respects saved preference

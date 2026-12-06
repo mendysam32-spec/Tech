@@ -16,7 +16,8 @@
     "android:sync": "npm run android:web && cap sync android",
     "android:open": "npm run android:sync && cap open android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
-    "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease"
+    "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease",
+    "quiz-keys": "node scripts/build-question-key.cjs"
   },
   "build": {
     "appId": "com.spgroup.techmonster",

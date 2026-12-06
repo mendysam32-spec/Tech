@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS students (
   last_played_date TEXT NOT NULL DEFAULT '',
   badges TEXT NOT NULL DEFAULT '[]',
   topic_stats TEXT NOT NULL DEFAULT '{}',
+  coins INTEGER NOT NULL DEFAULT 0,
+  feature_unlocks TEXT NOT NULL DEFAULT '{}',
   allowed_subjects TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

@@ -402,11 +402,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         cloudQuestions.filter(q => !q.subject || q.subject === selectedSubject).forEach(q => addToBank(q, q.year));
         if (!questionBank.length) {
-            document.querySelector(".glass-card").innerHTML = `<h4>No exam questions available for ${selectedSubject}</h4><p>Ask the admin to add questions for this subject.</p><a href="dashboard.html" class="glass-btn">Back to Dashboard</a>`;
+            document.querySelector(".glass-card").innerHTML = `<h4>No exam questions available for ${escapeHtml(selectedSubject)}</h4><p>Ask the admin to add questions for this subject.</p><a href="dashboard.html" class="glass-btn">Back to Dashboard</a>`;
             document.getElementById("timer").textContent = "No exam";
             return;
         }
-        selectedQuestions = selectedSubject === "English"
+        selectedQuestions = selectedSubject === "English" && typeof sortByEnglishSyllabus === "function"
             ? sortByEnglishSyllabus(selectEnglishQuestions(questionBank, questionBank.length, "tm_lastPassages_exam_prep"))
             : selectedSubject === "Technical Drawing" && typeof sortBySyllabus === "function"
               ? sortBySyllabus([...questionBank])
@@ -451,7 +451,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!questionBank.length) {
         const isEmptyTopic = isTopicMode && topicFilter;
         document.querySelector(".glass-card").innerHTML = `
-            <h4>${isEmptyTopic ? `No questions in “${escapeHtml(topicFilter)}” yet` : `No questions available for ${selectedSubject}${isPaperMode && paperYear ? ` — ${paperYear}` : ""}`}</h4>
+            <h4>${isEmptyTopic ? `No questions in "${escapeHtml(topicFilter)}" yet` : `No questions available for ${escapeHtml(selectedSubject)}${isPaperMode && paperYear ? ` - ${escapeHtml(paperYear)}` : ""}`}</h4>
             <p>${isEmptyTopic ? "This topic is in the book but no quiz questions have been written for it yet." : "Ask the admin or assigned teacher to add questions for this subject."}</p>
             <a href="${isTopicMode ? "library.html" : isPaperMode ? "library.html?tab=papers" : "dashboard.html"}" class="glass-btn">Back to Library</a>`;
         document.getElementById("timer").textContent = isPaperMode || isTopicMode ? "Untimed" : "No quiz";
@@ -552,7 +552,7 @@ function splitInstruction(questionText) {
 }
 
 function escapeHtml(str) {
-    return str
+    return String(str == null ? "" : str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -827,9 +827,19 @@ async function submitQuiz() {
     clearInterval(timerInterval);
     let correctCount = 0;
     const topicResults = selectedQuestions.map((q, index) => {
-        const correct = userAnswers[index] === q.correct;
+        const rawAnswer = userAnswers[index];
+        const answered = rawAnswer !== null && rawAnswer !== undefined && rawAnswer !== "";
+        const answer = answered ? Number(rawAnswer) : -1;
+        const correct = Number.isInteger(answer) && answer >= 0 && answer === Number(q.correct);
         if (correct) correctCount++;
-        return { subject: selectedSubject, topic: topicForQuestion(q), correct };
+        return {
+            subject: selectedSubject,
+            topic: topicForQuestion(q),
+            questionId: q.id ? String(q.id) : "",
+            questionKey: typeof Storage.questionKey === "function" ? Storage.questionKey(q) : "",
+            answer: Number.isInteger(answer) && answer >= 0 ? answer : -1,
+            correct
+        };
     });
     const percentage = Math.round((correctCount / selectedQuestions.length) * 100);
     // tag paper result so result.html can show "Past Paper" badge + history
@@ -872,9 +882,11 @@ async function updateUserStats(score, topicResults) {
     const beforeUser = Storage.getCurrentUser();
     const beforeUnlocked = Storage.unlockedAvatars(beforeUser).map(a => a.id);
     localStorage.removeItem("tm_lastAvatarUnlock");
+    let savedToServer = false;
     try {
         const data = await API.saveScore(score, topicResults, selectedSubject);
-        Storage.setCurrentUser(data.user);
+        Storage.adoptServerUser(data.user);
+        savedToServer = !data.local;
     } catch (_) {
         Storage.updateLocalStats(score, topicResults, selectedSubject);
     }
@@ -887,12 +899,20 @@ async function updateUserStats(score, topicResults) {
     }
 
     if (afterUser.level > beforeUser.level) {
-        const coins = Storage.levelRewardCoins ? Storage.levelRewardCoins(afterUser.level) : Math.round(75 * afterUser.level);
-        if (Storage.addCoins) Storage.addCoins(coins);
-        localStorage.setItem("tm_pendingLevelUp", JSON.stringify({
-            from: beforeUser.level,
-            to: afterUser.level,
-            coins
-        }));
+        let coins = 0;
+        for (let level = beforeUser.level + 1; level <= afterUser.level; level++) {
+            coins += Storage.levelRewardCoins ? Storage.levelRewardCoins(level) : Math.round(75 * level);
+        }
+        // The server already credited these coins when the score was saved.
+        if (!savedToServer && Storage.addCoins) Storage.addCoins(coins);
+        if (Storage.recordLevelCompletion) {
+            Storage.recordLevelCompletion(beforeUser.level, afterUser.level, coins);
+        } else {
+            localStorage.setItem("tm_pendingLevelUp", JSON.stringify({
+                from: beforeUser.level,
+                to: afterUser.level,
+                coins
+            }));
+        }
     }
 }

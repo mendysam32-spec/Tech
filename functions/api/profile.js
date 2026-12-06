@@ -1,4 +1,4 @@
-import { json, publicUser, getUserFromToken, parseJson, canUseUltimate, canUseAvatar, normalizeUnlockedAvatars } from "./_utils.js";
+import { json, publicUser, getUserFromToken, parseJson, canUseUltimate, canUseAvatar, normalizeUnlockedAvatars, cleanDisplay, levelFromXP } from "./_utils.js";
 
 const allowedAccents = new Set(["blue", "green", "rose", "gold", "dark", "purple", "ocean", "fire", "forest", "neon"]);
 const allowedMotivation = new Set(["balanced", "calm", "competitive"]);
@@ -11,9 +11,9 @@ function canUseTheme(user, theme) {
   if (theme === "rose") return Number(user.best_score || 0) >= 60;
   if (theme === "ocean") return Number(user.streak || 0) >= 2;
   if (theme === "fire") return Number(user.best_score || 0) >= 75;
-  if (theme === "forest") return Number(user.level || 1) >= 5;
+  if (theme === "forest") return levelFromXP(user.xp || 0) >= 5;
   if (theme === "neon") return Number(user.total_quizzes || 0) >= 10;
-  if (theme === "dark") return Number(user.level || 1) >= 3 || Number(user.best_score || 0) >= 70;
+  if (theme === "dark") return levelFromXP(user.xp || 0) >= 3 || Number(user.best_score || 0) >= 70;
   if (theme === "gold") return canUseUltimate(user);
   return false;
 }
@@ -32,12 +32,21 @@ export async function onRequestPost({ request, env }) {
     const ultimate = canUseUltimate(user);
     const requestedAvatar = String(profile?.avatar || existing.avatar || "avatar1").trim().slice(0, 16);
     const requestedAccent = allowedAccents.has(profile?.accent) ? profile.accent : (existing.accent || "blue");
-    const cleanProfile = {
+    // Progress fields are server-owned: never accept them from the client.
+    const serverProfile = {
       ...existing,
-      nickname: String(profile?.nickname || "").trim().slice(0, 24),
-      unlockedAvatars: normalizeUnlockedAvatars(profile?.unlockedAvatars || existing.unlockedAvatars, user),
-      successfulQuizzes: Number(profile?.successfulQuizzes || existing.successfulQuizzes || 0),
-      avatar: canUseAvatar(user, requestedAvatar, { ...existing, ...profile }) ? requestedAvatar : (existing.avatar || "avatar1"),
+      successfulQuizzes: Number(existing.successfulQuizzes || 0),
+      unlockedAvatars: normalizeUnlockedAvatars(existing.unlockedAvatars, { ...user, profile: existing })
+    };
+    const nextPhoto = ultimate ? String(profile?.profilePhoto || "").slice(0, 350000) : "";
+    const avatarProfile = { ...serverProfile, profilePhoto: nextPhoto };
+    const hasNickname = profile && Object.prototype.hasOwnProperty.call(profile, "nickname");
+    const cleanProfile = {
+      ...serverProfile,
+      nickname: hasNickname ? cleanDisplay(profile.nickname, 24) : cleanDisplay(existing.nickname, 24),
+      unlockedAvatars: serverProfile.unlockedAvatars,
+      successfulQuizzes: serverProfile.successfulQuizzes,
+      avatar: canUseAvatar(user, requestedAvatar, avatarProfile) ? requestedAvatar : (existing.avatar || "avatar1"),
       accent: canUseTheme(user, requestedAccent) ? requestedAccent : (existing.accent || "blue"),
       motivationStyle: allowedMotivation.has(profile?.motivationStyle) ? profile.motivationStyle : (existing.motivationStyle || "balanced"),
       quizLength: [5, 10, 15, 20].includes(Number(profile?.quizLength)) ? Number(profile.quizLength) : Number(existing.quizLength || 15),
@@ -45,7 +54,7 @@ export async function onRequestPost({ request, env }) {
       feedbackMode: allowedFeedback.has(profile?.feedbackMode) ? profile.feedbackMode : (existing.feedbackMode || "end"),
       dailyGoal: [1, 2, 3].includes(Number(profile?.dailyGoal)) ? Number(profile.dailyGoal) : Number(existing.dailyGoal || 1),
       soundEnabled: Boolean(profile?.soundEnabled),
-      profilePhoto: ultimate ? String(profile?.profilePhoto || "").slice(0, 350000) : ""
+      profilePhoto: nextPhoto
     };
 
     await env.DB.prepare(

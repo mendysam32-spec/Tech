@@ -89,7 +89,9 @@
                 // Desktop app & web browser: stay signed in until the user
                 // explicitly logs out. Only skip the redirect when a second or
                 // third account is being added from Settings.
-                if (new URLSearchParams(window.location.search).get("add") === "1") return;
+                var params = new URLSearchParams(window.location.search);
+                if (params.get("add") === "1") return;
+                if (params.get("recovery_token") || params.get("token")) return;
                 var raw = localStorage.getItem("tm_currentUser");
                 if (!raw) return;
                 var user = JSON.parse(raw);

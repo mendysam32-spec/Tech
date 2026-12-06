@@ -52,11 +52,14 @@ function renderAvatarPicker() {
     const picker = document.getElementById("avatarPicker");
     picker.innerHTML = "";
 
-    if (Storage.canUseUltimate(settingsUser) && selectedPhoto) {
+    const safePhoto = /^(?:data:image\/|https?:\/\/)/i.test(selectedPhoto)
+        ? Storage.escapeHTML(selectedPhoto)
+        : "";
+    if (Storage.canUseUltimate(settingsUser) && safePhoto) {
         const photoButton = document.createElement("button");
         photoButton.type = "button";
         photoButton.className = `avatar-choice ${selectedAvatar === "custom-photo" ? "selected" : ""}`;
-        photoButton.innerHTML = `<img src="${selectedPhoto}" alt="My uploaded photo"><small>My Photo</small>`;
+        photoButton.innerHTML = `<img src="${safePhoto}" alt="My uploaded photo"><small>My Photo</small>`;
         photoButton.title = "Use my uploaded photo as profile picture";
         photoButton.addEventListener("click", () => { selectedAvatar = "custom-photo"; renderAvatarPicker(); });
         picker.appendChild(photoButton);
@@ -153,7 +156,7 @@ async function saveSettings(event) {
     msg.textContent = "Saving your account...";
     try {
         const data = await API.saveProfile(profile);
-        Storage.setCurrentUser(data.user);
+        Storage.adoptServerUser(data.user);
         settingsUser = Storage.getCurrentUser();
         hydrateForm(settingsUser);
         msg.textContent = "Saved. Your account behavior has been updated.";

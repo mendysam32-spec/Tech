@@ -1,4 +1,4 @@
-import { json, hashPassword, publicUser, publicStaff, usernameFrom, createStudentSession, createStaffSession, getAdminRecoveryEmail, normalizeEmail } from "./_utils.js";
+import { json, hashPassword, publicUser, publicStaff, usernameFrom, cleanDisplay, createStudentSession, createStaffSession, getAdminRecoveryEmail, normalizeEmail } from "./_utils.js";
 const STARTER_PROFILE = JSON.stringify({ avatar: "avatar1", accent: "blue", motivationStyle: "balanced", quizLength: 15, timerMode: "standard", feedbackMode: "end", dailyGoal: 1, soundEnabled: false, profilePhoto: "", unlockedAvatars: ["avatar1"], successfulQuizzes: 0 });
 export async function onRequestOptions() { return json({ ok: true }); }
 export async function onRequestPost({ request, env }) {
@@ -37,7 +37,8 @@ export async function onRequestPost({ request, env }) {
     if (user && user.password_hash !== passwordHash) return json({ error: "Wrong password for this student account." }, 401);
     if (!user) {
       const id = crypto.randomUUID();
-      await env.DB.prepare(`INSERT INTO students (id, username, name, student_class, password_hash, xp, level, best_score, total_quizzes, avatar, profile_settings, streak, daily_quiz_count, last_played_date, badges, topic_stats, created_at, updated_at) VALUES (?, ?, ?, 'General', ?, 0, 1, 0, 0, 'avatar1', ?, 0, 0, '', '[]', '{}', datetime('now'), datetime('now'))`).bind(id, cleanUsername, String(username).trim(), passwordHash, STARTER_PROFILE).run();
+      const displayName = cleanDisplay(username, 80) || cleanUsername;
+      await env.DB.prepare(`INSERT INTO students (id, username, name, student_class, password_hash, xp, level, best_score, total_quizzes, avatar, profile_settings, streak, daily_quiz_count, last_played_date, badges, topic_stats, created_at, updated_at) VALUES (?, ?, ?, 'General', ?, 0, 1, 0, 0, 'avatar1', ?, 0, 0, '', '[]', '{}', datetime('now'), datetime('now'))`).bind(id, cleanUsername, displayName, passwordHash, STARTER_PROFILE).run();
       user = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(id).first();
     }
     const sessionToken = await createStudentSession(env, user);

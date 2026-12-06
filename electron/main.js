@@ -29,8 +29,8 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, "preload.js"),
-      webSecurity: false,
-      allowRunningInsecureContent: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
 
@@ -45,6 +45,7 @@ function createWindow() {
     mainWindow.focus();
   });
 
+  mainWindow.webContents.on("did-finish-load", refreshOnlineStatus);
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -66,16 +67,23 @@ app.on("window-all-closed", () => {
 
 // --- Online / offline tracking ---
 function setOnline(online) {
-  isOnline = online;
+  const next = Boolean(online);
+  if (next === isOnline) return;
+  isOnline = next;
   if (mainWindow && mainWindow.webContents) {
-    mainWindow.webContents.send("online-status", online);
+    mainWindow.webContents.send("online-status", next);
   }
 }
 
-setOnline(process.platform !== "darwin" && typeof navigator === "undefined" ? true : true);
+async function refreshOnlineStatus() {
+  if (!mainWindow || !mainWindow.webContents) return;
+  try {
+    const online = await mainWindow.webContents.executeJavaScript("navigator.onLine");
+    setOnline(online);
+  } catch (_) {}
+}
 
-app.on("online", () => setOnline(true));
-app.on("offline", () => setOnline(false));
+setInterval(refreshOnlineStatus, 10000);
 
 // Expose online status to renderer via IPC sync
 ipcMain.handle("get-online-status", () => isOnline);

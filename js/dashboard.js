@@ -59,7 +59,7 @@ async function loadSubjects() {
     }
 
     const saved = localStorage.getItem("tm_selectedSubject") || subjects[0].name;
-    select.innerHTML = subjects.map(s => `<option value="${s.name}">${TMSubjects.label(s.name)}</option>`).join("");
+    select.innerHTML = subjects.map(s => `<option value="${Storage.escapeHTML(s.name)}">${Storage.escapeHTML(TMSubjects.label(s.name))}</option>`).join("");
     select.value = subjects.some(s => s.name === saved) ? saved : subjects[0].name;
     localStorage.setItem("tm_selectedSubject", select.value);
     renderTopicRadar(Storage.getCurrentUser() || user);
@@ -174,7 +174,7 @@ function renderExamPrep(user, subject) {
         btn.className = "secondary-btn nav-action";
         btn.textContent = `Unlock ${opt.label} (${opt.coins} coins)`;
         btn.onclick = async () => {
-            const res = Storage.unlockFeature("exam_prep", opt.coins);
+            const res = await Storage.unlockFeature("exam_prep", opt.coins);
             if (res.success) {
                 btn.textContent = "Unlocked!";
                 btn.disabled = true;
@@ -283,9 +283,9 @@ function renderProgressMap(user) {
     const order = topicOrder[subject] || [];
     const subjectStats = Storage.topicStatsForSubject(user.topicStats, subject);
     const examDone = new Set(Storage.examPrepDone(subject));
-    container.innerHTML = `<h6>${subject} Syllabus Map</h6><div class="map-line"><div class="map-fill" id="mapFill" style="width:0%"></div></div>`;
+    container.innerHTML = `<h6>${Storage.escapeHTML(subject)} Syllabus Map</h6><div class="map-line"><div class="map-fill" id="mapFill" style="width:0%"></div></div>`;
     if (!order.length) {
-        container.innerHTML += `<p class="empty-state">No syllabus map available for ${subject} yet.</p>`;
+        container.innerHTML += `<p class="empty-state">No syllabus map available for ${Storage.escapeHTML(subject)} yet.</p>`;
         return;
     }
     let done = 0, currentShown = false;
@@ -335,15 +335,15 @@ function renderTopicRadar(user) {
     document.getElementById("strongestTopic").textContent = summary.strongest;
     document.getElementById("focusTopic").textContent = summary.focus;
     const bars = document.getElementById("topicBars");
-    bars.innerHTML = `<small class="text-muted d-block mb-2">Showing ${subject} only</small>`;
+    bars.innerHTML = `<small class="text-muted d-block mb-2">Showing ${Storage.escapeHTML(subject)} only</small>`;
     Object.entries(subjectStats || {}).forEach(([topic, stat]) => {
         const percent = Math.round((Number(stat.correct || 0) / Math.max(1, Number(stat.total || 0))) * 100);
         const row = document.createElement("div");
         row.className = "topic-row";
-        row.innerHTML = `<div class="d-flex justify-content-between"><small>${topic}</small><small>${percent}%</small></div><div class="progress mini-progress"><div class="progress-bar" style="width:${percent}%"></div></div>`;
+        row.innerHTML = `<div class="d-flex justify-content-between"><small>${Storage.escapeHTML(topic)}</small><small>${percent}%</small></div><div class="progress mini-progress"><div class="progress-bar" style="width:${percent}%"></div></div>`;
         bars.appendChild(row);
     });
-    if (!Object.keys(subjectStats || {}).length) bars.innerHTML += `<span class="empty-state">No ${subject} progress yet. Take a ${subject} quiz.</span>`;
+    if (!Object.keys(subjectStats || {}).length) bars.innerHTML += `<span class="empty-state">No ${Storage.escapeHTML(subject)} progress yet. Take a ${Storage.escapeHTML(subject)} quiz.</span>`;
 }
 
 async function loadDashboardHall() {
@@ -375,7 +375,8 @@ function renderDashboardHall(users) {
         bubble.className = "hall-avatar";
         Storage.renderIdentity(bubble, normalized);
         const name = document.createElement("span");
-        name.innerHTML = `<strong>${index + 1}. ${normalized.profile?.nickname || normalized.name}</strong><small>${normalized.class || ""}</small>`;
+        const esc = v => Storage.escapeHTML(v);
+        name.innerHTML = `<strong>${index + 1}. ${esc(normalized.profile?.nickname || normalized.name)}</strong><small>${esc(normalized.class || "")}</small>`;
         identity.appendChild(bubble);
         identity.appendChild(name);
         const score = document.createElement("strong");
@@ -406,9 +407,12 @@ function showLevelUpBanner() {
     document.body.appendChild(banner);
     banner.querySelector(".lu-claim").onclick = () => {
         banner.remove();
-        try { localStorage.removeItem("tm_levelLog"); } catch (_) {}
+        try { localStorage.removeItem("tm_pendingLevelUp"); } catch (_) {}
     };
-    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 8000);
+    setTimeout(() => {
+        if (banner.parentNode) banner.remove();
+        try { localStorage.removeItem("tm_pendingLevelUp"); } catch (_) {}
+    }, 8000);
 }
 
 async function loadLiveEventsAndAssignments(user) {
@@ -418,12 +422,14 @@ async function loadLiveEventsAndAssignments(user) {
     try {
         const data = await API.events(subject);
         const events = data.events || [];
-        eventsBox.innerHTML = events.length ? events.map(e => `<div class="event-card ${e.type}"><strong>${e.title}</strong><p>${e.description || ""}</p><small>${e.subject} • ${e.type.replace("_", " ")}</small></div>`).join("") : `<span class="empty-state">No live event for this subject.</span>`;
+        const esc = v => Storage.escapeHTML(v);
+        eventsBox.innerHTML = events.length ? events.map(e => `<div class="event-card ${esc(e.type)}"><strong>${esc(e.title)}</strong><p>${esc(e.description || "")}</p><small>${esc(e.subject)} ${esc(String(e.type || "").replace("_", " "))}</small></div>`).join("") : `<span class="empty-state">No live event for this subject.</span>`;
     } catch (_) { eventsBox.innerHTML = `<span class="empty-state">No live event for this subject.</span>`; }
     try {
         const data = await API.assignments(subject);
         const assignments = data.assignments || [];
-        assignmentsBox.innerHTML = assignments.length ? assignments.map(a => `<form class="assignment-card" data-id="${a.id}"><strong>${a.title}</strong><p>${a.instructions || ""}</p><textarea class="form-control mt-2" rows="3" placeholder="Write your answer here"></textarea><button class="glass-btn nav-action mt-2" type="submit">Submit Assignment</button><small class="assignment-msg d-block mt-2"></small></form>`).join("") : `<span class="empty-state">No assignment yet.</span>`;
+        const esc = v => Storage.escapeHTML(v);
+        assignmentsBox.innerHTML = assignments.length ? assignments.map(a => `<form class="assignment-card" data-id="${esc(a.id)}"><strong>${esc(a.title)}</strong><p>${esc(a.instructions || "")}</p><textarea class="form-control mt-2" rows="3" placeholder="Write your answer here"></textarea><button class="glass-btn nav-action mt-2" type="submit">Submit Assignment</button><small class="assignment-msg d-block mt-2"></small></form>`).join("") : `<span class="empty-state">No assignment yet.</span>`;
         assignmentsBox.querySelectorAll("form.assignment-card").forEach(form => form.addEventListener("submit", async ev => {
             ev.preventDefault();
             const answer = form.querySelector("textarea").value.trim();

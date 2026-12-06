@@ -1,4 +1,4 @@
-import { json, hashPassword, publicUser } from "./_utils.js";
+import { json, hashPassword, publicUser, cleanDisplay } from "./_utils.js";
 
 const STARTER_PROFILE = JSON.stringify({
   avatar: "avatar1",
@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "Username and password are required." }, 400);
     }
 
-    const cleanName = String(name || username).trim();
+    const cleanName = cleanDisplay(name || username, 80);
     const cleanUsername = String(username || name).trim().toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 50);
     const cleanClass = String(studentClass || "General").trim();
     const passwordHash = await hashPassword(String(password));

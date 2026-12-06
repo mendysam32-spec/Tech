@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env }) {
 
     // Security: only the configured recovery email is allowed
     if (inputEmail !== recoveryEmail) {
-      return json({ error: `This email is not authorized for admin recovery. Authorized recovery email is ${recoveryEmail.replace(/(.{2}).+(@.+)/, "$1***$2")}.` }, 403);
+      return json({ error: "This email is not authorized for admin recovery." }, 403);
     }
 
     if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) {
@@ -38,13 +38,15 @@ export async function onRequestPost({ request, env }) {
       "INSERT INTO admin_recovery_tokens (token, email, expires_at, used, created_at) VALUES (?, ?, datetime('now', '+15 minutes'), 0, datetime('now'))"
     ).bind(token, recoveryEmail).run();
 
-    // Build magic link: origin + ?recovery_token=xxx
-    const origin = request.headers.get("origin") || new URL(request.url).origin;
+    // Build magic link from a trusted origin (never the caller-controlled Origin header).
+    const configuredOrigin = String(env.APP_ORIGIN || env.SITE_URL || env.PUBLIC_ORIGIN || "").trim().replace(/\/+$/, "");
+    const origin = configuredOrigin || new URL(request.url).origin;
     const magicLink = `${origin}/index.html?recovery_token=${encodeURIComponent(token)}`;
 
     const adminUsername = String(env.ADMIN_USERNAME || "").trim();
     const adminPassword = String(env.ADMIN_PASSWORD || "");
     const displayName = String(env.ADMIN_DISPLAY_NAME || "Admin");
+    const safeUsernameHint = adminUsername ? `${adminUsername.slice(0, 2)}***` : "configured";
 
     // Also sync staff_users so magic link works even if env-admin hasn't logged in before
     const adminHash = await hashPassword(adminPassword);
@@ -60,17 +62,15 @@ export async function onRequestPost({ request, env }) {
     if (angle) { fromName = angle[1].trim().replace(/^"|"$/g, "") || fromName; fromEmail = angle[2].trim(); }
     else if (fromRaw.includes("@")) { fromEmail = fromRaw; }
 
-    const subject = "Tech Monster — Admin Recovery";
-    const text = `Tech Monster Admin Recovery\n\nYour admin credentials:\n- Username: ${adminUsername}\n- Recovery email (also works as username): ${recoveryEmail}\n- Password: ${adminPassword}\n\nYou can login two ways:\n1) Go to the login page, switch to \"Admin Login\" and use either Username (${adminUsername}) or Email (${recoveryEmail}) with your password.\n2) One-click magic link (valid 15 minutes): ${magicLink}\n\nIf you did not request this, ignore this email.\n`;
+    const subject = "Tech Monster - Admin Recovery";
+    const text = `Tech Monster Admin Recovery\n\nA recovery link was requested for the admin account (${safeUsernameHint}).\n\nOne-click admin login (valid 15 minutes, single use): ${magicLink}\n\nIf you did not request this, ignore this email. Your password was not included in this message for security.\n`;
     const html = `
       <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0">
-        <h2 style="margin:0 0 8px;color:#0f172a">Tech Monster — Admin Recovery</h2>
-        <p style="color:#475569">You requested admin credentials for <strong>Tech Monster</strong>. You can recover or login with email <strong>${recoveryEmail}</strong>.</p>
+        <h2 style="margin:0 0 8px;color:#0f172a">Tech Monster - Admin Recovery</h2>
+        <p style="color:#475569">A recovery link was requested for the Tech Monster admin account.</p>
         <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0">
-          <div style="margin-bottom:8px"><strong>Admin username:</strong> <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">${escapeHtml(adminUsername)}</code></div>
-          <div style="margin-bottom:8px"><strong>Recovery email (works as login):</strong> <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">${escapeHtml(recoveryEmail)}</code></div>
-          <div><strong>Password:</strong> <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">${escapeHtml(adminPassword)}</code></div>
-          <p style="font-size:12px;color:#64748b;margin:8px 0 0">Tip: You can type either the username <em>or</em> your recovery email in the Admin Login username field — both use the same password.</p>
+          <div style="margin-bottom:8px"><strong>Admin account:</strong> <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">${escapeHtml(safeUsernameHint)}</code></div>
+          <p style="font-size:12px;color:#64748b;margin:8px 0 0">For security, this email does not include your password. Use the one-time link below, then change credentials from a secure environment.</p>
         </div>
         <a href="${escapeHtml(magicLink)}" style="display:inline-block;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:800;margin:8px 0">One-click admin login (15 min)</a>
         <p style="font-size:12px;color:#64748b;word-break:break-all">If the button doesn't work, copy this link:<br/>${escapeHtml(magicLink)}</p>
@@ -116,24 +116,21 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (emailed) {
-      return json({ ok: true, message: `Recovery email sent to ${recoveryEmail}. Check inbox (and spam). Magic link valid 15 minutes.`, magicLinkHint: "Email delivered." });
+      return json({ ok: true, delivered: true, message: `If the recovery email is configured, a one-time recovery link was sent. Check inbox and spam.` });
     }
 
-    // If email couldn't be sent, still return the magic link for the authenticated owner (local dev / misconfigured prod)
-    // This keeps the flow unblocked while telling the operator how to fix email.
+    // Never return the token, magic link, or credentials in the HTTP response.
+    // Operators can inspect server logs/bindings to fix delivery.
+    console.error("Admin recovery email delivery failed", { emailError: emailError || "unknown" });
     return json({
-      ok: true,
+      ok: false,
       delivered: false,
-      warning: emailError || "Email not sent — check server logs.",
-      message: "Recovery link generated but email delivery failed. Use the magic link below and fix email domain onboarding.",
-      magicLink,
-      credentials: { username: adminUsername, recoveryEmail, passwordHint: adminPassword ? adminPassword.slice(0, 2) + "***" : "" },
-      // For fully local / dev convenience, include token
-      token
-    }, 200);
+      error: "Recovery email could not be delivered. Check Cloudflare email/Resend configuration and try again."
+    }, 503);
 
   } catch (error) {
-    return json({ error: error && error.message ? error.message : "Recovery failed. Check D1 migrations." }, 500);
+    console.error("Admin recovery failed", error);
+    return json({ error: "Recovery failed. Please try again later." }, 500);
   }
 }
 

@@ -38,7 +38,7 @@ export async function onRequestPost({ request, env }) {
     // Mark used
     await env.DB.prepare("UPDATE admin_recovery_tokens SET used = 1 WHERE token = ?").bind(token).run();
     // Cleanup old tokens occasionally
-    env.DB.prepare("DELETE FROM admin_recovery_tokens WHERE expires_at < datetime('now', '-1 day') OR used = 1 AND created_at < datetime('now', '-1 hour')").run().catch(()=>{});
+    env.DB.prepare("DELETE FROM admin_recovery_tokens WHERE expires_at < datetime('now', '-1 day') OR (used = 1 AND created_at < datetime('now', '-1 hour'))").run().catch(()=>{});
 
     const adminUsername = String(env.ADMIN_USERNAME || "").trim();
     const adminPassword = String(env.ADMIN_PASSWORD || "");
@@ -55,7 +55,8 @@ export async function onRequestPost({ request, env }) {
     const staffToken = await createStaffSession(env, staff);
     return json({ role: "admin", staff: publicStaff(staff), staffToken, message: "Magic link login successful." });
   } catch (error) {
-    return json({ error: error && error.message ? error.message : "Verification failed." }, 500);
+    console.error("Recovery verification failed", error);
+    return json({ error: "Verification failed. Please request a new recovery link." }, 500);
   }
 }
 

@@ -6,6 +6,25 @@ const DEFAULT_PROFILE = {
   successfulQuizzes: 0
 };
 
+// Coin economy is server-owned. Keep these values in sync with js/storage.js.
+export const FEATURE_PRICES = Object.freeze({
+  exam_prep: Object.freeze({ 25: 1, 50: 2, 75: 5, 100: 12 })
+});
+export const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+export function levelRewardCoins(nextLevel) {
+  return Math.round(75 * Number(nextLevel || 0));
+}
+export function normalizeFeatureUnlocks(value) {
+  const source = typeof value === "string" ? parseJson(value, {}) : value;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+  const unlocks = {};
+  Object.entries(source).forEach(([id, expiry]) => {
+    const when = Number(expiry);
+    if (id && Number.isFinite(when) && when > 0) unlocks[String(id).slice(0, 40)] = when;
+  });
+  return unlocks;
+}
+
 const BADGES = [
   { id: "first_quiz", rule: user => Number(user.total_quizzes || 0) >= 1 },
   { id: "sharp_70", rule: user => Number(user.best_score || 0) >= 70 },
@@ -29,6 +48,33 @@ export function json(data, status = 200) {
 export function parseJson(value, fallback) { if (!value) return fallback; try { return JSON.parse(value); } catch (_) { return fallback; } }
 export async function hashPassword(password) { const encoded = new TextEncoder().encode(password); const hashBuffer = await crypto.subtle.digest("SHA-256", encoded); return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join(""); }
 export function usernameFrom(value) { return String(value || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 50); }
+// Plain-text display values only (names, nicknames, titles). Prevents stored
+// HTML/script payloads from ever reaching a renderer.
+export function cleanDisplay(value, max = 120) {
+  return String(value == null ? "" : value)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+// Keep this identical to js/storage.js levelFromXP / totalXPForLevel.
+export function xpPerLevel(baseLevel) {
+  const l = Math.max(1, Number(baseLevel || 1));
+  return Math.round(100 * Math.pow(1.4, l - 1));
+}
+export function totalXPForLevel(targetLevel) {
+  const t = Math.max(1, Number(targetLevel || 1));
+  let total = 0;
+  for (let l = 1; l < t; l++) total += xpPerLevel(l);
+  return total;
+}
+export function levelFromXP(xp) {
+  const total = Number(xp || 0);
+  let level = 1;
+  while (totalXPForLevel(level + 1) <= total) level++;
+  return level;
+}
 export function getAdminRecoveryEmail(env) {
   return String(env.ADMIN_RECOVERY_EMAIL || env.RECOVERY_EMAIL || "mendysam32@gmail.com").trim().toLowerCase();
 }
@@ -45,10 +91,11 @@ export function parseEmailFrom(value) {
 }
 
 export function normalizeUnlockedAvatars(value, user = {}) {
-  let unlocked = Array.isArray(value) ? value.filter(id => /^avatar([1-9]|10)$/.test(String(id))) : [];
-  if (!unlocked.includes("avatar1")) unlocked.unshift("avatar1");
+  // Never trust a client-supplied unlock list. Avatars are derived only from
+  // server-owned progress (successful quizzes) and earned badges.
+  const unlocked = ["avatar1"];
   const successCount = Number(user.successful_quizzes || user.successfulQuizzes || user.profile?.successfulQuizzes || 0);
-  for (let i = 1; i <= Math.min(10, successCount + 1); i++) {
+  for (let i = 2; i <= Math.min(10, successCount + 1); i++) {
     const id = `avatar${i}`;
     if (!unlocked.includes(id)) unlocked.push(id);
   }
@@ -71,6 +118,7 @@ export function normalizeAllowedSubjects(value) {
 }
 export function publicUser(row) {
   const profile = { ...DEFAULT_PROFILE, ...parseJson(row.profile_settings, {}) };
+  profile.nickname = cleanDisplay(profile.nickname, 24);
   profile.successfulQuizzes = Number(profile.successfulQuizzes || 0);
   profile.unlockedAvatars = normalizeUnlockedAvatars(profile.unlockedAvatars, { ...row, profile });
   if (!canUseUltimate(row)) {
@@ -78,10 +126,10 @@ export function publicUser(row) {
     if (profile.avatar === "custom-photo") profile.avatar = "avatar1";
   }
   if (!canUseAvatar(row, profile.avatar || row.avatar || "avatar1", profile)) profile.avatar = "avatar1";
-  return { id: row.id, username: row.username || usernameFrom(row.name), name: row.name, class: row.student_class || "General", xp: row.xp || 0, level: row.level || 1, bestScore: row.best_score || 0, totalQuizzes: row.total_quizzes || 0, avatar: profile.avatar || row.avatar || "avatar1", profile, streak: row.streak || 0, dailyQuizCount: row.daily_quiz_count || 0, lastPlayedDate: row.last_played_date || "", badges: parseJson(row.badges, []), topicStats: parseJson(row.topic_stats, {}), allowedSubjects: normalizeAllowedSubjects(row.allowed_subjects) };
+  return { id: row.id, username: row.username || usernameFrom(row.name), name: cleanDisplay(row.name, 80), class: row.student_class || "General", xp: row.xp || 0, level: levelFromXP(row.xp || 0), bestScore: row.best_score || 0, totalQuizzes: row.total_quizzes || 0, avatar: profile.avatar || row.avatar || "avatar1", profile, streak: row.streak || 0, dailyQuizCount: row.daily_quiz_count || 0, lastPlayedDate: row.last_played_date || "", badges: parseJson(row.badges, []), topicStats: parseJson(row.topic_stats, {}), coins: Math.max(0, Math.floor(Number(row.coins || 0))), featureUnlocks: normalizeFeatureUnlocks(row.feature_unlocks), allowedSubjects: normalizeAllowedSubjects(row.allowed_subjects) };
 }
-export function publicStaff(row) { return { id: row.id, role: row.role, name: row.name, username: row.username, subject: row.subject || "All Subjects" }; }
-export function canUseUltimate(user) { return Number(user.best_score || user.bestScore || 0) >= 95 || Number(user.level || 1) >= 10; }
+export function publicStaff(row) { return { id: row.id, role: row.role, name: cleanDisplay(row.name, 80), username: cleanDisplay(row.username, 50), subject: cleanDisplay(row.subject || "All Subjects", 80) }; }
+export function canUseUltimate(user) { return Number(user.best_score || user.bestScore || 0) >= 95 || levelFromXP(user.xp || 0) >= 10 || Number(user.level || 1) >= 10; }
 export function todayKey() { return new Date().toISOString().slice(0, 10); }
 export function yesterdayKey() { const date = new Date(); date.setUTCDate(date.getUTCDate() - 1); return date.toISOString().slice(0, 10); }
 function isPerSubjectStats(stats) { const values = Object.values(stats || {}); if (!values.length) return false; return values.some(v => v && typeof v === "object" && !("correct" in v || "total" in v)); }

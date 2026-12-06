@@ -8,7 +8,23 @@ export async function onRequestGet({ env }) {
        LIMIT 10`
     ).all();
 
-    return json({ users: (result.results || []).map(publicUser) });
+    const users = (result.results || []).map(row => {
+      const user = publicUser(row);
+      return {
+        id: user.id,
+        name: user.name,
+        class: user.class,
+        xp: user.xp,
+        level: user.level,
+        bestScore: user.bestScore,
+        totalQuizzes: user.totalQuizzes,
+        avatar: user.avatar,
+        streak: user.streak,
+        allowedSubjects: user.allowedSubjects,
+        profile: { nickname: user.profile?.nickname || "", avatar: user.avatar, accent: user.profile?.accent || "blue" }
+      };
+    });
+    return json({ users });
   } catch (error) {
     return json({ error: "Could not load Hall of Fame." }, 500);
   }

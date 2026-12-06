@@ -7,8 +7,11 @@ import {
   yesterdayKey,
   mergeTopicStats,
   unlockedBadges,
-  normalizeUnlockedAvatars
+  normalizeUnlockedAvatars,
+  levelFromXP,
+  levelRewardCoins
 } from "./_utils.js";
+import { STATIC_QUESTION_KEYS } from "./_staticQuestionKey.js";
 
 export async function onRequestOptions() {
   return json({ ok: true });
@@ -19,12 +22,63 @@ export async function onRequestPost({ request, env }) {
     const user = await getUserFromToken(env, request);
     if (!user) return json({ error: "Please login again." }, 401);
 
-    const { score, topicResults, subject } = await request.json();
-    const quizSubject = String(subject || topicResults?.[0]?.subject || "Technical Drawing").slice(0, 60);
-    const cleanScore = Math.max(0, Math.min(100, Number(score || 0)));
+    const { topicResults, subject } = await request.json();
+    const submitted = Array.isArray(topicResults) ? topicResults.slice(0, 200) : [];
+    if (!submitted.length) return json({ error: "Quiz results are required." }, 400);
 
+    const results = submitted.map(item => ({
+      questionId: String(item?.questionId || "").trim().slice(0, 100),
+      questionKey: String(item?.questionKey || "").trim().slice(0, 64).toLowerCase(),
+      answer: Number(item?.answer),
+      subject: String(item?.subject || subject || "Technical Drawing").replace(/\s+/g, " ").trim().slice(0, 60) || "Technical Drawing",
+      topic: String(item?.topic || "General").replace(/\s+/g, " ").trim().slice(0, 40) || "General"
+    }));
+
+    const ids = [...new Set(results.map(item => item.questionId).filter(Boolean))];
+    const answerRows = ids.length
+      ? await env.DB.prepare(
+          `SELECT id, correct FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`
+        ).bind(...ids).all()
+      : { results: [] };
+    const keyById = new Map((answerRows.results || []).map(row => [String(row.id), Number(row.correct)]));
+
+    const verifiedResults = [];
+    for (const item of results) {
+      // A quiz can legitimately contain the same bundled question twice, so
+      // duplicates are scored independently rather than rejected.
+      const identity = item.questionId || item.questionKey;
+      if (!identity) {
+        return json({ error: "Quiz results could not be verified. Please refresh and try again." }, 400);
+      }
+
+      let answerKey = null;
+      if (item.questionId && keyById.has(item.questionId)) {
+        answerKey = keyById.get(item.questionId);
+      } else if (item.questionKey && Object.prototype.hasOwnProperty.call(STATIC_QUESTION_KEYS, item.questionKey)) {
+        answerKey = Number(STATIC_QUESTION_KEYS[item.questionKey]);
+      }
+      if (!Number.isInteger(answerKey)) {
+        return json({ error: "Quiz results could not be verified. Please refresh and try again." }, 400);
+      }
+
+      const correct = Number.isInteger(item.answer) && item.answer === answerKey;
+      verifiedResults.push({ subject: item.subject, topic: item.topic, correct });
+    }
+
+    const quizSubject = String(subject || verifiedResults[0]?.subject || "Technical Drawing").slice(0, 60);
+    // Recompute the score from server-verified answers. The client's claimed
+    // score and its per-question "correct" flags are deliberately ignored.
+    const correctCount = verifiedResults.reduce((sum, item) => sum + (item.correct ? 1 : 0), 0);
+    const cleanScore = Math.max(0, Math.min(100, Math.round((correctCount / verifiedResults.length) * 100)));
+
+    const previousLevel = levelFromXP(user.xp || 0);
     const xp = Number(user.xp || 0) + cleanScore;
-    const level = Math.max(1, Math.floor(xp / 100) + 1);
+    const level = levelFromXP(xp);
+    let coinsAwarded = 0;
+    for (let nextLevel = previousLevel + 1; nextLevel <= level; nextLevel++) {
+      coinsAwarded += levelRewardCoins(nextLevel);
+    }
+    const coins = Math.max(0, Number(user.coins || 0)) + coinsAwarded;
     const bestScore = Math.max(Number(user.best_score || 0), cleanScore);
     const totalQuizzes = Number(user.total_quizzes || 0) + 1;
 
@@ -33,7 +87,7 @@ export async function onRequestPost({ request, env }) {
     const playedYesterday = user.last_played_date === yesterdayKey();
     const streak = playedToday ? Number(user.streak || 0) : (playedYesterday ? Number(user.streak || 0) + 1 : 1);
     const dailyQuizCount = playedToday ? Number(user.daily_quiz_count || 0) + 1 : 1;
-    const topicStats = mergeTopicStats(parseJson(user.topic_stats, {}), topicResults, quizSubject);
+    const topicStats = mergeTopicStats(parseJson(user.topic_stats, {}), verifiedResults, quizSubject);
 
     const badgeUser = {
       ...user,
@@ -63,7 +117,7 @@ export async function onRequestPost({ request, env }) {
       `UPDATE students
        SET xp = ?, level = ?, best_score = ?, total_quizzes = ?,
            streak = ?, daily_quiz_count = ?, last_played_date = ?,
-           badges = ?, topic_stats = ?, profile_settings = ?, updated_at = datetime('now')
+           badges = ?, topic_stats = ?, profile_settings = ?, coins = ?, updated_at = datetime('now')
        WHERE id = ?`
     ).bind(
       xp,
@@ -76,11 +130,15 @@ export async function onRequestPost({ request, env }) {
       JSON.stringify(badges),
       JSON.stringify(topicStats),
       JSON.stringify(profile),
+      coins,
       user.id
     ).run();
 
     const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
-    return json({ user: publicUser(updated) });
+    return json({
+      user: publicUser(updated),
+      levelUp: coinsAwarded > 0 ? { from: previousLevel, to: level, coins: coinsAwarded } : null
+    });
   } catch (error) {
     return json({ error: "Could not save score." }, 500);
   }
