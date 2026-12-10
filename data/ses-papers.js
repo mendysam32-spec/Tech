@@ -7743,7 +7743,9 @@ window.PaperBank["SES__2020"] = [
   }
 ];
 
-// 2021 SES objective paper - 40 recoverable questions.
+// 2021 SES objective paper - 40 questions transcribed from 2021_Objective_Test.docx
+// (full paper + printed answer key). Q15-Q17 share the sketch map of The Gambia:
+// drop q15.png / q16.png / q17.png into images/sesImage/2021/ to show the diagram.
 window.PaperBank["SES__2021"] = [
   {
     "topic": "SES Past Paper 2021",
@@ -7755,9 +7757,9 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The Trans-Saharan trade was carried out between North Africa and",
+    "question": "In ancient times, West Africa was known to Arab scholars as",
     "image": "",
-    "options": ["East Africa", "Southern Africa", "Central Africa", "Western Sudan"],
+    "options": ["Ghana empire", "Mali empire", "Central Sudan", "Western Sudan"],
     "correct": 3,
     "explanation": "2021 SES paper, Question 2. Answer key as printed in the source."
   },
@@ -7765,21 +7767,21 @@ window.PaperBank["SES__2021"] = [
     "topic": "SES Past Paper 2021",
     "question": "Sumanguru Kanteh spared the life of Sundiata Keita when he invaded Kangaba because",
     "image": "",
-    "options": ["He was a strong man", "He was a cripple", "He was a brave man", "He was a"],
+    "options": ["He was a strong man", "He was a cripple", "He was a brave man", "He was a great warrior"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 3. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which of the following is the correct order of the following events?",
+    "question": "Which of the following is not a reason for the fall of Ghana Empire?",
     "image": "",
-    "options": ["Land dispute", "Succession dispute", "Internal rebellion", "Amoravid invasion"],
+    "options": ["Land dispute", "Succession dispute", "Internal rebellion", "Almoravid invasion"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 4. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Who was the founder of the kingdom on Peninsula",
+    "question": "Who was the founder of the kingdom of Fulladu in The Gambia?",
     "image": "",
     "options": ["Musa Molloh", "Foday Kaba Dumbuya", "Alpha Molloh", "Maba Jahou Bah"],
     "correct": 2,
@@ -7787,25 +7789,25 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The main animal used for transport across the Sahara Desert during the Trans-Saharan trade was the",
+    "question": "The \"Kanda\" performed all the following functions except",
     "image": "",
-    "options": ["Camel", "Horse", "Donkey", "Ox"],
+    "options": ["Giving charity to the village members", "Protection of members of his village", "Settlement of disputes of members of his village", "Administration of the village"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 6. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The most important commodity exported from Western Sudan to North Africa in the Trans-Saharan trade was",
+    "question": "In which of the following towns are sacred crocodiles not found?",
     "image": "",
-    "options": ["Gold", "Salt", "Dates", "Horses"],
+    "options": ["Abuko", "Bakau", "Berending", "Kartong"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 7. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The social hierarchy associated with the Wolof in descending order is",
+    "question": "The social hierarchy associated with the Wollof in descending order is",
     "image": "",
-    "options": ["Nobility, commoners, royalty, artisans and slave", "Freemen, nobility, royalty, commoners and slaves", "Commoners, artisans, royalty, nobility and slaves", "Royalty, nobility, commoners, artisans and slaves"],
+    "options": ["Nobility, commoners, royalty, artisans and slaves", "Freemen, nobility, royalty, commoners and slaves", "Commoners, artisans, royalty, nobility and slaves", "Royalty, nobility, commoners, artisans and slaves"],
     "correct": 3,
     "explanation": "2021 SES paper, Question 8. Answer key as printed in the source."
   },
@@ -7813,13 +7815,13 @@ window.PaperBank["SES__2021"] = [
     "topic": "SES Past Paper 2021",
     "question": "Fatou lives with her mother and two younger brothers. This is an example of",
     "image": "",
-    "options": ["A nuclear family", "A single parent family", "An extented family", "A fo"],
+    "options": ["A nuclear family", "A single parent family", "An extended family", "A foster family"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 9. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which of the following is not an advantage of the joking relationship between the people Kiang and Baddibu?",
+    "question": "Which of the following is not an advantage of the joking relationship between the people of Kiang and Baddibu?",
     "image": "",
     "options": ["It helps in peace building", "It helps to resolve conflicts", "It regulates people's behaviour in society", "It promotes intolerance and tension"],
     "correct": 3,
@@ -7827,7 +7829,7 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "From which European language are the terms \"Kalero\" (cooking) and \"Kojaro\" (spoon) borrowed?",
+    "question": "From which European language are the terms \"Kalero\" (cooking pot) and \"Kojaro\" (spoon) borrowed?",
     "image": "",
     "options": ["Arabic", "English", "French", "Portuguese"],
     "correct": 3,
@@ -7851,7 +7853,7 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The \"Kankurang, Zimba, Kumpo and Agugu are all examples of",
+    "question": "The \"Kankurang, Zimba, Kumpo and Agugu\" are all examples of",
     "image": "",
     "options": ["Masquerades", "Dancing styles", "Wrestling", "Lanterns"],
     "correct": 0,
@@ -7860,7 +7862,7 @@ window.PaperBank["SES__2021"] = [
   {
     "topic": "SES Past Paper 2021",
     "question": "The island marked X on the sketch map is called",
-    "image": "",
+    "image": "images/sesImage/2021/q15.png",
     "options": ["Elephant Island", "Dog Island", "Janjanbureh Island", "James Island"],
     "correct": 3,
     "explanation": "2021 SES paper, Question 15. Answer key as printed in the source."
@@ -7868,7 +7870,7 @@ window.PaperBank["SES__2021"] = [
   {
     "topic": "SES Past Paper 2021",
     "question": "The \"bolong\" marked Y is called",
-    "image": "",
+    "image": "images/sesImage/2021/q16.png",
     "options": ["Bintang bolong", "Mininminiyang bolong", "Sandugu bolong", "Sofaniama bolong"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 16. Answer key as printed in the source."
@@ -7876,38 +7878,38 @@ window.PaperBank["SES__2021"] = [
   {
     "topic": "SES Past Paper 2021",
     "question": "In which administrative region is the \"bolong\" marked Z found?",
-    "image": "",
+    "image": "images/sesImage/2021/q17.png",
     "options": ["Upper River Region", "West Coast Region", "Central River Region", "Lower River Region"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 17. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which island on the River Gambia was historically known as MacCarthy Island?",
+    "question": "Which weather element is wrongly paired with its instrument?",
     "image": "",
-    "options": ["James Island", "Janjanbureh Island", "Dog Island", "Elephant Island"],
+    "options": ["Pressure - barometer", "Wind - wind vane", "Rainfall - rain gauge", "Temperature - thermometer"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 18. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The town on the River Gambia farthest inland from Banjul is",
+    "question": "Convert 68° F to degree centigrade.",
     "image": "",
-    "options": ["Basse", "Koina", "Kaur", "Tendaba"],
+    "options": ["22°", "20°", "32°", "36°"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 19. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which parastatal is responsible for operating ferry services across the River Gambia?",
+    "question": "All the following are factors that lead to loss of flora and fauna except",
     "image": "",
-    "options": ["GAMTEL", "NAWEC", "Gambia Ports Authority", "Gambia Civil Aviation Authority"],
+    "options": ["Climate change", "Desertification", "Afforestation", "Deforestation"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 20. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "If the time on longitude 60° E is 4:00 pm, what will be the time on longitude 0°",
+    "question": "If the time on longitude 60° E is 4:00 pm, what will be the time on longitude 0°?",
     "image": "",
     "options": ["12:00 pm", "12:00 am", "4:30 pm", "5:30 pm"],
     "correct": 0,
@@ -7915,25 +7917,25 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The system of farming in which farmers cultivate one type of erosion on the same hillside",
+    "question": "The system of farming in which farmers cultivate one type of crop on the same piece of land every year is called",
     "image": "",
-    "options": ["Creation of jobs", "Destruction of environment", "Development of infrastructure", "Training people to acquire new skills"],
+    "options": ["Shifting cultivation", "Mixed farming", "Bush fallowing", "Monoculture"],
     "correct": 3,
     "explanation": "2021 SES paper, Question 22. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which of the following is a protected national park in The Gambia?",
+    "question": "Which of the following is not a benefit of industrialization?",
     "image": "",
-    "options": ["Kanifing Industrial Park", "Kiang West National Park", "Serrekunda Market", "Banjul Port"],
+    "options": ["Creation of jobs", "Destruction of environment", "Development of infrastructure", "Training people to acquire new skills"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 23. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The periodic counting of people in a country is called a",
+    "question": "All the following are advantages of cattle rearing in The Gambia except",
     "image": "",
-    "options": ["Census", "Referendum", "By-election", "Survey"],
+    "options": ["Inadequate pasture", "Provision of income for farmers", "Production of beef", "Production of hides and skin"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 24. Answer key as printed in the source."
   },
@@ -7941,39 +7943,39 @@ window.PaperBank["SES__2021"] = [
     "topic": "SES Past Paper 2021",
     "question": "The total income of people living in a country is referred to as the",
     "image": "",
-    "options": ["Gross National Product (GNP)", "Gross Domestic Product (GDP)", "Production of beef", "Product (NNP)"],
+    "options": ["Gross National Product (GNP)", "Gross Domestic Product (GDP)", "Net National Product (NNP)", "Net Domestic Product (NDP)"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 25. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The government agency responsible for conducting population censuses in The Gambia is",
+    "question": "A country has a trade deficit when",
     "image": "",
-    "options": ["GRA", "NAWEC", "GAMPOST", "Gambia Bureau of Statistics (GBoS)"],
+    "options": ["Exports are equal", "Exports are more than imports", "No duty is levied on imports", "Imports are more than exports"],
     "correct": 3,
     "explanation": "2021 SES paper, Question 26. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Population density is calculated by dividing total population by",
+    "question": "One major reason for the development of tourism in The Gambia is to",
     "image": "",
-    "options": ["Birth rate", "Total land area", "Number of towns", "Gross Domestic Product"],
+    "options": ["Build roads", "Diversify the economy", "Provide self employment", "Promote acculturation"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 27. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The movement of people from rural villages to urban towns in search of jobs and education is called",
+    "question": "Which of the following is not a problem of overpopulation?",
     "image": "",
-    "options": ["Urban-rural migration", "Rural-urban migration", "Emigration", "Nomadism"],
+    "options": ["Rise in unemployment", "Inadequate work force", "Increase in population", "Decline in standard of health"],
     "correct": 1,
     "explanation": "2021 SES paper, Question 28. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "One major problem caused by rapid rural-urban migration in The Gambia is",
+    "question": "The most common disease in The Gambia is",
     "image": "",
-    "options": ["Increase in rural farm labour", "Decrease in urban population", "Overcrowding, unemployment, and housing shortages in towns", "Lower demand for city schools"],
+    "options": ["Cholera", "Tuberculosis", "Malaria", "HIV/AIDS"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 29. Answer key as printed in the source."
   },
@@ -7987,17 +7989,17 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The first European explorers to reach the coast of The Gambia in the 15th century were the",
+    "question": "The first people to convert the people of The Gambia to the Catholic faith were the",
     "image": "",
-    "options": ["British", "French", "Portuguese", "Dutch"],
+    "options": ["Dutch", "English", "Portuguese", "French"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 31. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which Italian navigator sailing for Portugal reached the River Gambia in 1455?",
+    "question": "One of the reasons for the Berlin Conference of 1884 was to",
     "image": "",
-    "options": ["Mungo Park", "Vasco da Gama", "Alvise Cadamosto", "Christopher Columbus"],
+    "options": ["Bring the African kingdoms together", "Drive away the Europeans from Africa", "Partition Africa among the European powers", "Partition South Africa only among the European powers"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 32. Answer key as printed in the source."
   },
@@ -8011,9 +8013,9 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The Trans-Atlantic Slave Trade is also known as the",
+    "question": "The first republic of The Gambia was from",
     "image": "",
-    "options": ["Trans-Saharan Trade", "Legitimate Trade", "Triangular Trade", "Barter Trade"],
+    "options": ["1965 - 1970", "1965 - 1994", "1970 - 1994", "1970 - 1996"],
     "correct": 2,
     "explanation": "2021 SES paper, Question 34. Answer key as printed in the source."
   },
@@ -8021,13 +8023,13 @@ window.PaperBank["SES__2021"] = [
     "topic": "SES Past Paper 2021",
     "question": "All the following were political party leaders in The Gambia before independence except",
     "image": "",
-    "options": ["Edward Francis Small", "Ibrahim Garba Jahumpa", "Reverend John Colley Faye", "Sheriff ## Mustapaha Dibba"],
+    "options": ["Edward Francis Small", "Ibrahim Garba Jahumpa", "Reverend John Colley Faye", "Sheriff Mustapha Dibba"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 35. Answer key as printed in the source."
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "The principle of separation of powers suggests that the three arms of government",
+    "question": "The principle of separation of powers suggests that the three arms of government should",
     "image": "",
     "options": ["Become completely separated", "Operate against each other", "Be independent and cooperative", "Be dependent on one another"],
     "correct": 0,
@@ -8051,9 +8053,9 @@ window.PaperBank["SES__2021"] = [
   },
   {
     "topic": "SES Past Paper 2021",
-    "question": "Which three continents were directly involved in the Trans-Atlantic Slave Trade?",
+    "question": "The benefits of education in national development include all the following except",
     "image": "",
-    "options": ["Africa, Europe, and the Americas", "Africa, Asia, and Australia", "Europe, Asia, and Africa", "Asia, Americas, and Australia"],
+    "options": ["Lack of enough trained and qualified teachers", "Developing mental and physical ability", "Enhancing the growth of the nation", "As a means of getting higher status"],
     "correct": 0,
     "explanation": "2021 SES paper, Question 39. Answer key as printed in the source."
   },
@@ -8061,8 +8063,8 @@ window.PaperBank["SES__2021"] = [
     "topic": "SES Past Paper 2021",
     "question": "The technology that makes it possible to send documents by telephone is called",
     "image": "",
-    "options": ["Telex", "Modem", "Facsimile", "Setoff"],
-    "correct": 0,
+    "options": ["Telex", "Modem", "Facsimile", "Satellite"],
+    "correct": 2,
     "explanation": "2021 SES paper, Question 40. Answer key as printed in the source."
   }
 ];
@@ -8207,7 +8209,7 @@ window.PaperBank["SES__2022"] = [
   },
   {
     "topic": "SES Past Paper 2022",
-    "question": "According to traditional their souls into... to hunt their victims",
+    "question": "According to traditional believes, withches transfrom their souls into... to hunt their victims",
     "image": "",
     "options": ["peacocks", "Owls", "Vultures", "hawks"],
     "correct": 1,
@@ -8312,7 +8314,7 @@ window.PaperBank["SES__2022"] = [
   {
     "topic": "SES Past Paper 2022",
     "question": "What is the name of the settlement marked \"Y\"?",
-    "image": "",
+    "image": "images/sesImage/2022/q31.jpeg",
     "options": ["Busumbala", "Genieri", "Kantora", "Tumana"],
     "correct": 2,
     "explanation": "2022 SES paper, Question 31. Answer key as printed in the source."
