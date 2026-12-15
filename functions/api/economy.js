@@ -7,7 +7,7 @@ import {
   levelRewardCoins,
   normalizeFeatureUnlocks,
   FEATURE_PRICES,
-  MONTH_MS
+  DAY_MS
 } from "./_utils.js";
 
 // Coins a player could legitimately have earned from level rewards alone.
@@ -23,7 +23,7 @@ function historicalCoinAllowance(user) {
 function validatedLegacyUnlocks(value, now) {
   const source = normalizeFeatureUnlocks(value);
   const unlocks = {};
-  const latest = now + 12 * MONTH_MS;
+  const latest = now + 400 * DAY_MS;
   Object.entries(source).forEach(([id, expiry]) => {
     if (!Object.prototype.hasOwnProperty.call(FEATURE_PRICES, id)) return;
     const when = Math.min(Number(expiry), latest);
@@ -98,7 +98,8 @@ export async function onRequestPost({ request, env }) {
 
     const unlocks = normalizeFeatureUnlocks(user.feature_unlocks);
     const now = Date.now();
-    const expiry = Math.max(now, Number(unlocks[featureId] || 0)) + priceMap[price] * MONTH_MS;
+    const days = Number(priceMap[price]);
+    const expiry = Math.max(now, Number(unlocks[featureId] || 0)) + days * DAY_MS;
     unlocks[featureId] = expiry;
 
     const update = await env.DB.prepare(
@@ -113,7 +114,7 @@ export async function onRequestPost({ request, env }) {
     const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
     return json({
       success: true,
-      months: priceMap[price],
+      days,
       expiry,
       user: publicUser(updated)
     });

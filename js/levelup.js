@@ -318,7 +318,20 @@ window.LevelUp = (function () {
     }
 
     function pending() {
-        try { return JSON.parse(localStorage.getItem("tm_pendingLevelUp") || "null"); } catch (_) { return null; }
+        try {
+            const raw = JSON.parse(localStorage.getItem("tm_pendingLevelUp") || "null");
+            if (!raw) return null;
+            // Never replay another account's level-up on a shared device.
+            try {
+                if (typeof Storage !== "undefined" && Storage.getCurrentUser && Storage.accountKey) {
+                    const currentKey = Storage.accountKey(Storage.getCurrentUser());
+                    if (raw.account && currentKey && raw.account !== currentKey) return null;
+                }
+            } catch (_) {}
+            return raw;
+        } catch (_) {
+            return null;
+        }
     }
     function clearPending() {
         try { localStorage.removeItem("tm_pendingLevelUp"); } catch (_) {}

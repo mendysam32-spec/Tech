@@ -267,9 +267,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    // ---- EXAM PREP GUARD: locked until purchased with gold coins ----
-    if (isExamPrep && !Storage.isFeatureUnlocked(quizUser, "exam_prep")) {
-        document.querySelector(".glass-card").innerHTML = `<h4>🔒 Exam Prep is locked</h4><p>Unlock it on your dashboard using gold coins earned from quizzes, then return to start the timed WAEC-style exam.</p><a href="dashboard.html" class="glass-btn">Back to Dashboard</a>`;
+    // ---- EXAM PREP GUARD: free for Technical Drawing, coin-unlocked otherwise ----
+    if (isExamPrep && !Storage.isFeatureAvailableForSubject(quizUser, "exam_prep", selectedSubject)) {
+        document.querySelector(".glass-card").innerHTML = `<h4>🔒 Exam Prep is locked</h4><p>Unlock it on your dashboard using gold coins earned from quizzes, then return to start the timed WAEC-style exam. Exam Prep is always free for Technical Drawing.</p><a href="dashboard.html" class="glass-btn">Back to Dashboard</a>`;
         document.getElementById("timer").textContent = "Locked";
         return;
     }
@@ -884,9 +884,24 @@ async function updateUserStats(score, topicResults) {
     localStorage.removeItem("tm_lastAvatarUnlock");
     let savedToServer = false;
     try {
-        const data = await API.saveScore(score, topicResults, selectedSubject);
+        // Send the attempt time so offline attempts replayed after UTC midnight
+        // still advance the daily/weekly challenge they actually belong to.
+        const data = await API.saveScore(score, topicResults, selectedSubject, Date.now());
         Storage.adoptServerUser(data.user);
         savedToServer = !data.local;
+        // Keep the on-device challenge mirror and the result-screen summary in
+        // sync with the verified attempt (server or local handler response).
+        if (typeof TMChallenges !== "undefined") {
+            const items = Array.isArray(data.challengeProgress) ? data.challengeProgress : [];
+            if (items.length && TMChallenges.mirrorItems) TMChallenges.mirrorItems(items);
+            if (TMChallenges.storeLastReward) {
+                TMChallenges.storeLastReward({
+                    xpGained: Number(data.xpGained ?? score),
+                    boosted: Boolean(data.boosted),
+                    challenges: items
+                });
+            }
+        }
     } catch (_) {
         Storage.updateLocalStats(score, topicResults, selectedSubject);
     }

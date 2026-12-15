@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v13";
+const CACHE_VERSION = "v15";
 const CACHE_NAME = `tech-monster-shell-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `tech-monster-data-${CACHE_VERSION}`;
 const API_PREFIX = "/api/";
@@ -8,6 +8,7 @@ const SHELL_URLS = [
   "./",
   "./index.html",
   "./dashboard.html",
+  "./challenges.html",
   "./quiz.html",
   "./result.html",
   "./notes.html",
@@ -18,6 +19,7 @@ const SHELL_URLS = [
   "./offline.html",
   "./manifest.json",
   "./dashboard",
+  "./challenges",
   "./quiz",
   "./library",
   "./result",
@@ -35,6 +37,7 @@ const SHELL_URLS = [
   "./js/config.js",
   "./js/subjects.js",
   "./js/dashboard.js",
+  "./js/challenges.js",
   "./js/engine.js",
   "./js/english-guides.js",
   "./js/leaderboard.js",
@@ -51,6 +54,7 @@ const SHELL_URLS = [
   "./js/storage.js",
   "./js/sync.js",
   "./js/sw-register.js",
+  "./js/updater.js",
   "./data/2015.js",
   "./data/2019.js",
   "./data/2021.js",

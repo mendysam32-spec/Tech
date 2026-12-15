@@ -1,6 +1,6 @@
-import { json, publicUser, getUserFromToken, parseJson, canUseUltimate, canUseAvatar, normalizeUnlockedAvatars, cleanDisplay, levelFromXP } from "./_utils.js";
+import { json, publicUser, getUserFromToken, parseJson, canUseUltimate, canUseAvatar, normalizeUnlockedAvatars, cleanDisplay, levelFromXP, isFeatureActive } from "./_utils.js";
 
-const allowedAccents = new Set(["blue", "green", "rose", "gold", "dark", "purple", "ocean", "fire", "forest", "neon"]);
+const allowedAccents = new Set(["blue", "green", "rose", "gold", "dark", "purple", "ocean", "fire", "forest", "neon", "sunset", "galaxy"]);
 const allowedMotivation = new Set(["balanced", "calm", "competitive"]);
 const allowedTimers = new Set(["off", "relaxed", "standard", "speed"]);
 const allowedFeedback = new Set(["end", "instant"]);
@@ -15,6 +15,7 @@ function canUseTheme(user, theme) {
   if (theme === "neon") return Number(user.total_quizzes || 0) >= 10;
   if (theme === "dark") return levelFromXP(user.xp || 0) >= 3 || Number(user.best_score || 0) >= 70;
   if (theme === "gold") return canUseUltimate(user);
+  if (theme === "sunset" || theme === "galaxy") return isFeatureActive(user, "premium_themes");
   return false;
 }
 
@@ -47,7 +48,7 @@ export async function onRequestPost({ request, env }) {
       unlockedAvatars: serverProfile.unlockedAvatars,
       successfulQuizzes: serverProfile.successfulQuizzes,
       avatar: canUseAvatar(user, requestedAvatar, avatarProfile) ? requestedAvatar : (existing.avatar || "avatar1"),
-      accent: canUseTheme(user, requestedAccent) ? requestedAccent : (existing.accent || "blue"),
+      accent: canUseTheme(user, requestedAccent) ? requestedAccent : (canUseTheme(user, existing.accent) ? existing.accent : "blue"),
       motivationStyle: allowedMotivation.has(profile?.motivationStyle) ? profile.motivationStyle : (existing.motivationStyle || "balanced"),
       quizLength: [5, 10, 15, 20].includes(Number(profile?.quizLength)) ? Number(profile.quizLength) : Number(existing.quizLength || 15),
       timerMode: allowedTimers.has(profile?.timerMode) ? profile.timerMode : (existing.timerMode || "standard"),

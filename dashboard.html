@@ -83,15 +83,20 @@
 
         <div class="col-lg-4">
             <div class="glass-card p-4 h-100">
-                <h5>Badge Chest</h5>
-                <div id="badgeChest" class="badge-chest"></div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h5 class="mb-0">Daily Challenges</h5>
+                    <span class="coins-pill" title="Gold coins">🪙 <strong id="dashboardCoins">0</strong></span>
+                </div>
+                <p class="small text-muted mb-3">Complete quizzes to clear today's goals and earn coins.</p>
+                <div id="dashboardChallenges" class="challenge-mini-list"></div>
+                <a href="challenges.html" class="tm-link d-inline-block mt-3 tm-nav-keep">View all challenges &amp; weekly goal →</a>
             </div>
         </div>
 
-        <div class="col-lg-8">
-            <div class="glass-card p-4 h-100 progress-map-card">
-                <h5>Topic Progress Map</h5>
-                <div id="progressMap" class="progress-map"></div>
+        <div class="col-lg-4">
+            <div class="glass-card p-4 h-100">
+                <h5>Badge Chest</h5>
+                <div id="badgeChest" class="badge-chest"></div>
             </div>
         </div>
 
@@ -102,10 +107,17 @@
             </div>
         </div>
 
+        <div class="col-12">
+            <div class="glass-card p-4 h-100 progress-map-card">
+                <h5>Topic Progress Map</h5>
+                <div id="progressMap" class="progress-map"></div>
+            </div>
+        </div>
+
         <div class="col-lg-4">
             <div class="glass-card p-4 h-100 exam-prep-card">
                 <h5>Prepare for Exam <span id="examPrepLockBadge" class="badge bg-warning text-dark ms-2" style="font-size:0.75rem;">Locked</span></h5>
-                <p class="small mb-3">Unlock a full timed past-paper exam for <span id="examPrepSubject"></span> — every paper sorted by the syllabus from the first topic to the last, with a tick for each topic you complete.</p>
+                <p class="small mb-3">Unlock a full timed past-paper exam for <span id="examPrepSubject"></span> — every paper sorted by the syllabus from the first topic to the last, with a tick for each topic you complete. <strong>Always free for Technical Drawing.</strong></p>
                 <div id="examPrepLocked" class="text-center mb-3">
                     <div class="d-flex justify-content-center gap-2 flex-wrap mb-2" id="examPrepCoinOptions"></div>
                     <p class="small text-muted mb-0">Coins: <strong id="examPrepCoins">0</strong></p>
@@ -132,6 +144,17 @@
                 <ol id="dashboardHall" class="list-group list-group-numbered"></ol>
             </div>
         </div>
+
+        <div class="col-12">
+            <div class="glass-card p-4 h-100 coin-perks-card">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h5 class="mb-0">Coin Perks</h5>
+                    <span class="coins-pill" title="Gold coins">🪙 <strong id="coinBalance">0</strong> coins</span>
+                </div>
+                <p class="small text-muted mb-3">Earn coins from quizzes, level-ups and Daily &amp; Weekly Challenges. Spend them on perks that make studying stronger — Technical Drawing Exam Prep is always free.</p>
+                <div id="featureUnlocks" class="feature-grid"></div>
+            </div>
+        </div>
     </div>
 
     <div class="row g-4 mt-1"><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>Live Events</h5><div id="liveEvents" class="event-stack"></div></div></div><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>Assignments</h5><div id="assignmentStack" class="event-stack"></div></div></div></div>
@@ -146,6 +169,7 @@
 <script src="js/subjects.js"></script>
 <script src="js/api.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/challenges.js"></script>
 <script src="js/leaderboard.js"></script>
 <script src="js/motivational.js"></script>
 <script src="js/dashboard.js"></script>

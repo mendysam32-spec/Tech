@@ -42,10 +42,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Passage vocabulary: bold + theme colour for every "as used" word in
     // this passage (minimum five per comprehension passage).
-    function escRegex(str) {
-        return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-
     function vocabForPassage(allQuestions, passageId, fallbackWord) {
         const words = [];
         (allQuestions || []).forEach(q => {

@@ -142,16 +142,54 @@ const API = {
                 return typeof Storage !== "undefined" ? Storage.getAppConfig() : { appName: "Tech Monster", passingScore: 70 };
             }
             if (cleanPath === "/leaderboard") {
-                const users = typeof Storage !== "undefined" ? Storage.getUsers() : [];
-                return { users: users.sort((a, b) => (b.bestScore || 0) - (a.bestScore || 0)).slice(0, 20) };
+                // Match the cloud shape (and never expose local passwords or
+                // extra profile fields to anything that renders this list).
+                const users = (typeof Storage !== "undefined" ? Storage.getUsers() : [])
+                    .filter(user => user && !user.staff)
+                    .map(user => {
+                        const normalized = typeof Storage !== "undefined" ? Storage.normalizeUser(user) : user;
+                        return {
+                            id: normalized.id,
+                            name: normalized.name,
+                            class: normalized.class,
+                            xp: normalized.xp,
+                            level: normalized.level,
+                            bestScore: normalized.bestScore,
+                            totalQuizzes: normalized.totalQuizzes,
+                            avatar: normalized.avatar,
+                            streak: normalized.streak,
+                            allowedSubjects: normalized.allowedSubjects,
+                            profile: {
+                                nickname: normalized.profile?.nickname || "",
+                                avatar: normalized.avatar,
+                                accent: normalized.profile?.accent || "blue"
+                            }
+                        };
+                    })
+                    .sort((a, b) => (b.bestScore || 0) - (a.bestScore || 0))
+                    .slice(0, 10);
+                return { users };
             }
             if (cleanPath === "/subjects") {
-                const subjects = new Set(["Technical Drawing", "English", "Maths", "Science", "SES"]);
+                // The cloud endpoint returns [{ id, name }]. Keeping the same
+                // shape locally matters because every caller reads `subject.name`.
+                const names = new Set(["Technical Drawing", "English", "Maths", "Science", "SES"]);
+                let allowed = null;
                 if (typeof Storage !== "undefined") {
                     const user = Storage.getCurrentUser();
-                    if (user?.allowedSubjects) user.allowedSubjects.forEach(s => subjects.add(s));
+                    if (user?.allowedSubjects) user.allowedSubjects.forEach(s => names.add(s));
+                    allowed = Storage.normalizeAllowedSubjects(user?.allowedSubjects);
                 }
-                return { subjects: Array.from(subjects) };
+                let list = Array.from(names);
+                if (Array.isArray(allowed) && allowed.length) {
+                    const lower = allowed.map(s => String(s).toLowerCase());
+                    list = list.filter(name => lower.includes(String(name).toLowerCase()));
+                }
+                const subjects = list.map(name => ({
+                    id: String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
+                    name
+                }));
+                return { subjects };
             }
             if (cleanPath === "/economy") {
                 const user = typeof Storage !== "undefined" ? Storage.getCurrentUser() : null;
@@ -159,6 +197,10 @@ const API = {
                     coins: Number(user?.coins || 0),
                     featureUnlocks: user?.featureUnlocks || {}
                 };
+            }
+            if (cleanPath === "/challenges") {
+                if (typeof TMChallenges !== "undefined" && TMChallenges.localState) return TMChallenges.localState();
+                return { error: "Challenges unavailable." };
             }
             if (cleanPath === "/questions") {
                 const subject = this.extractSubject(path);
@@ -186,9 +228,24 @@ const API = {
             if (cleanPath === "/score") {
                 if (typeof Storage !== "undefined" && Storage.updateLocalStats) {
                     const user = Storage.updateLocalStats(body.score, body.topicResults, body.subject);
-                    return { success: true, local: true, user };
+                    const reward = (typeof TMChallenges !== "undefined" && TMChallenges.getLastReward)
+                        ? TMChallenges.getLastReward()
+                        : null;
+                    return {
+                        success: true,
+                        local: true,
+                        user,
+                        xpGained: Number(reward?.xpGained ?? body.score ?? 0),
+                        boosted: Boolean(reward?.boosted),
+                        challengeProgress: Array.isArray(reward?.challenges) ? reward.challenges : []
+                    };
                 }
                 return { success: true, local: true };
+            }
+            if (cleanPath === "/challenges") {
+                if (body?.action !== "claim") return { error: "Unknown challenge action." };
+                if (typeof TMChallenges === "undefined" || !TMChallenges.localClaim) return { error: "Challenges unavailable." };
+                return TMChallenges.localClaim(body.challengeId);
             }
             if (cleanPath === "/profile") {
                 if (typeof Storage !== "undefined" && Storage.applyProfile) {
@@ -205,7 +262,7 @@ const API = {
                 if (body?.action === "unlock") {
                     const result = Storage.unlockFeatureLocal(body.featureId, body.coins);
                     return result.success
-                        ? { success: true, local: true, months: result.months, expiry: result.expiry, user: result.user }
+                        ? { success: true, local: true, days: result.days, expiry: result.expiry, user: result.user }
                         : result;
                 }
                 return { success: false, error: "Unknown economy action." };
@@ -280,17 +337,18 @@ const API = {
         return { [type]: def };
     },
 
-    localLogin(body) {
+    async localLogin(body) {
         if (typeof Storage === "undefined") return { error: "Storage unavailable" };
         const users = Storage.getUsers();
         const name = String(body.name || body.username || "").trim();
         const password = String(body.password || "");
         const studentClass = String(body.studentClass || "").trim();
         const key = Storage.accountKey(name);
+        const passwordHash = await Storage.hashPassword(password);
 
         const existing = users.find(u => Storage.accountKey(u) === key);
         if (existing) {
-            if (existing.password && existing.password !== password) {
+            if (existing.password && existing.password !== passwordHash) {
                 return { error: "Wrong password for this account." };
             }
             Storage.setCurrentUser(existing);
@@ -305,7 +363,7 @@ const API = {
             username: name,
             studentClass: studentClass || "General",
             class: studentClass || "General",
-            password,
+            password: passwordHash,
             xp: 0,
             level: 1,
             coins: 0,
@@ -349,8 +407,8 @@ const API = {
     async login(name, studentClass, password) {
         return this.request("/login", { method: "POST", body: JSON.stringify({ name, username: name, studentClass, password }) });
     },
-    async saveScore(score, topicResults = [], subject = "") {
-        return this.request("/score", { method: "POST", body: JSON.stringify({ score, topicResults, subject }) });
+    async saveScore(score, topicResults = [], subject = "", attemptedAt = Date.now()) {
+        return this.request("/score", { method: "POST", body: JSON.stringify({ score, topicResults, subject, attemptedAt }) });
     },
     async economy() { return this.request("/economy"); },
     async unlockFeature(featureId, coins) {
@@ -358,6 +416,10 @@ const API = {
     },
     async migrateEconomy(coins, featureUnlocks) {
         return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "migrate", coins, featureUnlocks }) });
+    },
+    async challenges() { return this.request("/challenges"); },
+    async claimChallenge(challengeId) {
+        return this.request("/challenges", { method: "POST", body: JSON.stringify({ action: "claim", challengeId }) });
     },
     async saveProfile(profile) {
         return this.request("/profile", { method: "POST", body: JSON.stringify({ profile }) });

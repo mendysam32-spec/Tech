@@ -33,7 +33,19 @@ export async function onRequestPost({ request, env }) {
       return json({ role: staff.role, staff: publicStaff(staff), staffToken: token });
     }
 
-    let user = await env.DB.prepare("SELECT * FROM students WHERE lower(username)=lower(?) OR lower(name)=lower(?) LIMIT 1").bind(cleanUsername, cleanUsername).first();
+    // Resolve the account in two steps. An exact username always wins, and a
+    // display name is only accepted when it matches exactly one student.
+    // Picking an arbitrary row made two students who share a name land on
+    // each other's account (and lock each other out with a wrong password).
+    let user = await env.DB.prepare("SELECT * FROM students WHERE lower(username)=lower(?) LIMIT 1").bind(cleanUsername).first();
+    if (!user) {
+      const nameRows = await env.DB.prepare("SELECT * FROM students WHERE lower(name)=lower(?) LIMIT 2").bind(cleanUsername).all();
+      const rows = nameRows.results || [];
+      if (rows.length > 1) {
+        return json({ error: "More than one account uses that name. Please sign in with your username." }, 409);
+      }
+      user = rows[0] || null;
+    }
     if (user && user.password_hash !== passwordHash) return json({ error: "Wrong password for this student account." }, 401);
     if (!user) {
       const id = crypto.randomUUID();

@@ -35,7 +35,9 @@ const TM_THEMES = [
     { id: "forest", name: "Forest Focus", rule: user => Number(user.level || 1) >= 5 },
     { id: "neon", name: "Neon Arena", rule: user => Number(user.totalQuizzes || 0) >= 10 },
     { id: "dark", name: "Dark Champion", rule: user => Number(user.level || 1) >= 3 || Number(user.bestScore || 0) >= 70 },
-    { id: "gold", name: "Gold Ultimate", rule: user => Storage.canUseUltimate(user) || (user.badges || []).includes("legendary_winner") }
+    { id: "gold", name: "Gold Ultimate", rule: user => Storage.canUseUltimate(user) || (user.badges || []).includes("legendary_winner") },
+    { id: "sunset", name: "Sunset Pro", rule: user => Storage.isFeatureUnlocked(user, "premium_themes") },
+    { id: "galaxy", name: "Galaxy Pro", rule: user => Storage.isFeatureUnlocked(user, "premium_themes") }
 ];
 
 const TM_BADGES = [
@@ -57,12 +59,21 @@ const TM_BADGES = [
     { id: "ses_pro", name: "SES Pro", rule: user => { const s = Storage.topicStatsForSubject(user.topicStats, "SES"); return Object.values(s || {}).filter(v => v && v.total >= 3 && (v.correct / v.total) >= 0.8).length >= 5; } }
 ];
 
-// Coin cost -> unlock duration (in months) for purchasable features.
-// "Prepare for Exam" unlocks a full timed exam simulation for the chosen subject.
+// Coin cost -> unlock duration (in days) for purchasable features.
+// Keep identical to FEATURE_PRICES in functions/api/_utils.js.
+// "Prepare for Exam" unlocks a full timed exam simulation for the chosen
+// subject (always free for Technical Drawing). The others are app-wide perks.
 const FEATURE_PRICES = {
-    exam_prep: { 25: 1, 50: 2, 75: 5, 100: 12 }
+    exam_prep: { 25: 30, 50: 60, 75: 150, 100: 365 },
+    double_xp: { 40: 1, 150: 7, 400: 30 },
+    streak_shield: { 50: 7, 150: 30 },
+    premium_themes: { 100: 30, 250: 90, 500: 365 }
 };
-const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTH_MS = 30 * DAY_MS;
+const FREE_FEATURES_BY_SUBJECT = {
+    "technical drawing": ["exam_prep"]
+};
 
 
 const TM_MAX_SAVED_ACCOUNTS = 3;
@@ -70,12 +81,28 @@ const TM_MAX_SAVED_ACCOUNTS = 3;
 const Storage = {
     TM_DEFAULT_PROFILE,
 
+    // localStorage can be corrupted (partial writes, another script, quota
+    // errors). Every read goes through this helper so a bad value can never
+    // crash the whole app with an uncaught JSON parse error.
+    readJSON(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw === null || raw === undefined || raw === "") return fallback;
+            const parsed = JSON.parse(raw);
+            if (parsed === null || parsed === undefined) return fallback;
+            return parsed;
+        } catch (_) {
+            return fallback;
+        }
+    },
+
     getUsers() {
-        return JSON.parse(localStorage.getItem("tm_users")) || [];
+        const users = this.readJSON("tm_users", []);
+        return Array.isArray(users) ? users : [];
     },
 
     saveUsers(users) {
-        localStorage.setItem("tm_users", JSON.stringify(users));
+        localStorage.setItem("tm_users", JSON.stringify(Array.isArray(users) ? users : []));
     },
 
     // Escape untrusted values before putting them into an HTML template.
@@ -317,12 +344,14 @@ const Storage = {
     },
 
     getAppConfig() {
+        const saved = this.readJSON("tm_appConfig", {});
+        const config = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
         return {
             appName: "Tech Monster",
             certificateTitle: "Certificate of Achievement",
             passingScore: 70,
             announcement: "Build your account, unlock rewards, and master technical drawing.",
-            ...JSON.parse(localStorage.getItem("tm_appConfig") || "{}")
+            ...config
         };
     },
 
@@ -331,19 +360,21 @@ const Storage = {
     },
 
     getTeachers() {
-        return JSON.parse(localStorage.getItem("tm_teachers")) || [];
+        const teachers = this.readJSON("tm_teachers", []);
+        return Array.isArray(teachers) ? teachers : [];
     },
 
     saveTeachers(teachers) {
-        localStorage.setItem("tm_teachers", JSON.stringify(teachers));
+        localStorage.setItem("tm_teachers", JSON.stringify(Array.isArray(teachers) ? teachers : []));
     },
 
     getCustomQuestions() {
-        return JSON.parse(localStorage.getItem("tm_customQuestions")) || [];
+        const questions = this.readJSON("tm_customQuestions", []);
+        return Array.isArray(questions) ? questions : [];
     },
 
     saveCustomQuestions(questions) {
-        localStorage.setItem("tm_customQuestions", JSON.stringify(questions));
+        localStorage.setItem("tm_customQuestions", JSON.stringify(Array.isArray(questions) ? questions : []));
     },
 
     getAllQuestions(baseQuestions = []) {
@@ -356,7 +387,8 @@ const Storage = {
         profile.successfulQuizzes = Number(profile.successfulQuizzes || 0);
         const normalized = {
             ...user,
-            class: user.class || user.studentClass,
+            class: user.class || user.studentClass || "General",
+            studentClass: user.studentClass || user.class || "General",
             xp: Number(user.xp || 0),
             level: Storage.levelFromXP(user.xp),
             coins: Number(user.coins || 0),
@@ -416,6 +448,16 @@ const Storage = {
             level++;
         }
         return level;
+    },
+
+    async hashPassword(password) {
+        try {
+            const encoded = new TextEncoder().encode(String(password || ""));
+            const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+            return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join("");
+        } catch (_) {
+            return String(password || "");
+        }
     },
 
     canUseUltimate(user) {
@@ -681,11 +723,22 @@ const Storage = {
         const today = this.todayKey();
         const playedYesterday = currentUser.lastPlayedDate === this.yesterdayKey();
         const playedToday = currentUser.lastPlayedDate === today;
-        const streak = playedToday ? currentUser.streak : (playedYesterday ? Number(currentUser.streak || 0) + 1 : 1);
+        // Mirror the server rules in functions/api/score.js so offline play
+        // awards the same XP boost and streak protection.
+        const shieldActive = this.isFeatureUnlocked(currentUser, "streak_shield");
+        let streak;
+        if (playedToday) streak = Number(currentUser.streak || 0);
+        else if (playedYesterday) streak = Number(currentUser.streak || 0) + 1;
+        else if (shieldActive && Number(currentUser.streak || 0) > 0) streak = Number(currentUser.streak || 0) + 1;
+        else streak = 1;
 
-        currentUser.xp = Number(currentUser.xp || 0) + Number(score);
+        const cleanScore = Math.max(0, Math.min(100, Number(score) || 0));
+        const doubleXp = this.isFeatureUnlocked(currentUser, "double_xp");
+        const xpGained = cleanScore * (doubleXp ? 2 : 1);
+
+        currentUser.xp = Number(currentUser.xp || 0) + xpGained;
         currentUser.totalQuizzes = Number(currentUser.totalQuizzes || 0) + 1;
-        currentUser.bestScore = Math.max(Number(currentUser.bestScore || 0), Number(score));
+        currentUser.bestScore = Math.max(Number(currentUser.bestScore || 0), cleanScore);
         currentUser.level = this.levelFromXP ? this.levelFromXP(currentUser.xp) : Math.max(1, Math.floor(currentUser.xp / 100) + 1);
         currentUser.streak = streak;
         currentUser.dailyQuizCount = playedToday ? Number(currentUser.dailyQuizCount || 0) + 1 : 1;
@@ -693,7 +746,7 @@ const Storage = {
         const quizSubject = subject || topicResults?.[0]?.subject || localStorage.getItem("tm_selectedSubject") || "Technical Drawing";
         currentUser.topicStats = this.mergeTopicStats(currentUser.topicStats, topicResults, quizSubject);
         const passScore = Number(this.getAppConfig().passingScore || 70);
-        if (Number(score) >= passScore) this.unlockNextAvatar(currentUser);
+        if (cleanScore >= passScore) this.unlockNextAvatar(currentUser);
         currentUser.badges = this.unlockedBadges(currentUser);
         currentUser.rankTitle = this.rankTitle(currentUser);
 
@@ -702,6 +755,19 @@ const Storage = {
         if (index >= 0) users[index] = currentUser; else users.push(currentUser);
         this.saveUsers(users);
         this.setCurrentUser(currentUser);
+
+        // Advance on-device challenge progress using the same attempt data the
+        // server receives. The mirror is only used while offline/device mode.
+        if (typeof TMChallenges !== "undefined" && TMChallenges.applyQuizResult) {
+            try {
+                TMChallenges.applyQuizResult({
+                    score: cleanScore,
+                    correctCount: (topicResults || []).filter(item => item && item.correct).length,
+                    xpGained,
+                    boosted: doubleXp
+                });
+            } catch (_) {}
+        }
         return currentUser;
     },
 
@@ -795,6 +861,44 @@ const Storage = {
         return expiry > 0 && Date.now() < expiry;
     },
 
+    // Technical Drawing is completely free: Exam Prep never needs coins there.
+    isFeatureFreeForSubject(featureId, subject) {
+        const key = String(subject || "").trim().toLowerCase();
+        const free = FREE_FEATURES_BY_SUBJECT[key] || [];
+        return free.includes(String(featureId || ""));
+    },
+
+    isFeatureAvailableForSubject(user, featureId, subject) {
+        if (this.isFeatureFreeForSubject(featureId, subject)) return true;
+        return this.isFeatureUnlocked(user, featureId);
+    },
+
+    featurePriceEntries(featureId) {
+        const priceMap = FEATURE_PRICES[featureId] || {};
+        return Object.keys(priceMap)
+            .map(Number)
+            .filter(Number.isFinite)
+            .sort((a, b) => a - b)
+            .map(coins => ({ coins, days: priceMap[coins] }));
+    },
+
+    formatDaysLabel(days) {
+        const d = Math.max(1, Math.round(Number(days) || 1));
+        if (d >= 365 && d % 365 === 0) return `${d / 365} year${d > 365 ? "s" : ""}`;
+        if (d >= 30 && d % 30 === 0) return `${d / 30} month${d > 30 ? "s" : ""}`;
+        return `${d} day${d === 1 ? "" : "s"}`;
+    },
+
+    formatExpiryDate(expiry) {
+        const ts = Number(expiry);
+        if (!Number.isFinite(ts) || ts <= 0) return "";
+        try {
+            return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        } catch (_) {
+            return "";
+        }
+    },
+
     async unlockFeature(featureId, coins) {
         const user = this.getCurrentUser();
         if (!user) return { success: false, error: "No user logged in." };
@@ -804,17 +908,16 @@ const Storage = {
             return { success: false, error: "Invalid coin amount." };
         }
 
-        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-        if (!offline && typeof API !== "undefined" && typeof API.unlockFeature === "function") {
+        if (typeof API !== "undefined" && typeof API.unlockFeature === "function") {
             try {
                 const data = await API.unlockFeature(featureId, coins);
-                if (data?.user) this.adoptServerUser(data.user);
-                if (data?.success === false || data?.error) {
+                if (data?.error || data?.success === false) {
                     return { success: false, error: data.error || "Could not unlock this feature." };
                 }
+                if (data?.user) this.adoptServerUser(data.user);
                 return {
                     success: true,
-                    months: data?.months || priceMap[coins],
+                    days: Number(data?.days || priceMap[coins]),
                     expiry: data?.expiry,
                     coinsRemaining: this.getCoins()
                 };
@@ -823,8 +926,9 @@ const Storage = {
                 if (status >= 400 && status < 500) {
                     return { success: false, error: error.message || "Could not unlock this feature." };
                 }
-                // Network failure: keep the purchase available offline. The API
-                // layer queues the request and the server validates it on replay.
+                // Network/offline failure: call the API even while offline so the
+                // API layer queues the request via Sync, then apply the purchase
+                // locally. The server validates the queued write on replay.
             }
         }
         return this.unlockFeatureLocal(featureId, coins);
@@ -839,19 +943,20 @@ const Storage = {
             return { success: false, error: "Invalid coin amount." };
         }
         const currentCoins = Number(user.coins || 0);
-        if (currentCoins < Number(coins)) {
+        const price = Number(coins);
+        if (currentCoins < price) {
             return { success: false, error: "Not enough gold coins." };
         }
-        const months = priceMap[coins];
+        const days = Number(priceMap[coins]);
         const currentExpiry = Number(this.normalizeFeatureUnlocks(user.featureUnlocks)[featureId] || 0);
-        const expiry = Math.max(Date.now(), currentExpiry) + months * MONTH_MS;
-        user.coins = currentCoins - Number(coins);
+        const expiry = Math.max(Date.now(), currentExpiry) + days * DAY_MS;
+        user.coins = currentCoins - price;
         user.featureUnlocks = { ...this.normalizeFeatureUnlocks(user.featureUnlocks), [featureId]: expiry };
 
         const key = this.accountKey(user);
         const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
         this.saveUsers(users);
         this.setCurrentUser(user);
-        return { success: true, months, expiry, coinsRemaining: user.coins, user };
+        return { success: true, days, expiry, coinsRemaining: user.coins, user };
     }
 };

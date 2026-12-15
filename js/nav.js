@@ -3,31 +3,60 @@
 // Desktop: docked 272px left. Mobile: drawer + overlay, hamburger toggle.
 (function () {
   const NAV_ITEMS = [
-    { href: "dashboard.html", label: "Dashboard", icon: "🏠", key: "dashboard", match: /dashboard\.html/ },
-    { href: "library.html", label: "Library", icon: "📚", key: "library", match: /library\.html(\?tab=notes)?/ },
-    { href: "library.html?tab=papers", label: "Past Papers", icon: "📄", key: "papers", match: /library\.html\?tab=papers|papers\.html/ },
-    { href: "quiz.html", label: "Start Quiz", icon: "✏️", key: "quiz", match: /quiz\.html/ },
-    { href: "review.html", label: "Review", icon: "🔍", key: "review", match: /review\.html/ },
-    { href: "settings.html", label: "Settings", icon: "⚙️", key: "settings", match: /settings\.html/ },
-    { href: "result.html", label: "Results", icon: "🏆", key: "result", match: /result\.html/ },
-    { href: "dashboard.html#liveEvents", label: "Live Events", icon: "⚡", key: "events", match: /events/ }
+    { href: "dashboard.html", label: "Dashboard", icon: "🏠", key: "dashboard" },
+    { href: "challenges.html", label: "Challenges", icon: "🎯", key: "challenges" },
+    { href: "library.html", label: "Library", icon: "📚", key: "library" },
+    { href: "library.html?tab=papers", label: "Past Papers", icon: "📄", key: "papers" },
+    { href: "quiz.html", label: "Start Quiz", icon: "✏️", key: "quiz" },
+    { href: "review.html", label: "Review", icon: "🔍", key: "review" },
+    { href: "settings.html", label: "Settings", icon: "⚙️", key: "settings" },
+    { href: "result.html", label: "Results", icon: "🏆", key: "result" },
+    { href: "dashboard.html#liveEvents", label: "Live Events", icon: "⚡", key: "events" }
   ];
 
+  // Cloudflare Pages serves pretty URLs ("/dashboard") and redirects from
+  // "/dashboard.html". Resolve both shapes to the same page name so the
+  // active sidebar item always matches the page the student is on.
+  function pageName() {
+    const pathname = location.pathname || "/";
+    let decoded = pathname;
+    try { decoded = decodeURIComponent(pathname); } catch (_) {}
+    const segments = decoded.split("/").filter(Boolean);
+    const last = segments.length ? segments[segments.length - 1] : "";
+    return last.replace(/\.html?$/i, "").toLowerCase();
+  }
+
+  function isLoginPath() {
+    const name = pageName();
+    return name === "" || name === "index";
+  }
+
   function currentKey() {
-    const url = location.pathname + location.search + location.hash;
-    for (const item of NAV_ITEMS) {
-      if (item.match.test(url)) return item.key;
-    }
+    const name = pageName();
+    const search = location.search || "";
+    const hash = (location.hash || "").replace(/^#/, "");
+
+    if (hash === "liveEvents") return "events";
+    if (name === "papers") return "papers";
+    if (name === "library") return /[?&]tab=papers/i.test(search) ? "papers" : "library";
     // notes.html is legacy -> treat as library
-    if (/notes\.html/.test(url)) return "library";
+    if (name === "notes") return "library";
     // index is login
-    if (/index\.html$|\/$/.test(location.pathname)) return "login";
-    return "";
+    if (name === "index" || name === "") return "login";
+    const known = {
+      dashboard: "dashboard",
+      challenges: "challenges",
+      quiz: "quiz",
+      review: "review",
+      settings: "settings",
+      result: "result"
+    };
+    return known[name] || "";
   }
 
   function inject() {
     if (document.body.dataset.noNav !== undefined) return;
-    const isLogin = /index\.html$|\/$/.test(location.pathname) && !document.body.classList.contains("tm-force-nav");
+    const isLogin = isLoginPath() && !document.body.classList.contains("tm-force-nav");
     // The login screen is the account picker now, so never overlay the
     // in-app sidebar on it (even when a session is remembered).
     if (isLogin) return;
@@ -51,7 +80,7 @@
         if (!raw || raw === "#") return;
         if (navHrefs.has(raw) || navHrefs.has(raw.replace("./",""))) {
           // also treat quiz.html?mode=paper etc as quiz
-          if (raw.includes("quiz.html") || raw.includes("library.html") || raw.includes("review.html") || raw.includes("settings.html") || raw.includes("result.html") || raw.includes("dashboard.html") || raw.includes("notes.html")) {
+          if (raw.includes("quiz.html") || raw.includes("library.html") || raw.includes("review.html") || raw.includes("settings.html") || raw.includes("result.html") || raw.includes("dashboard.html") || raw.includes("challenges.html") || raw.includes("notes.html")) {
             a.classList.add("tm-duplicate-hidden");
             a.setAttribute("data-duplicate", "sidebar");
           }

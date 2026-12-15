@@ -11,6 +11,8 @@ window.Updater = (function () {
     let waitingRegistration = null;
     let checkTimer = null;
     let modal = null;
+    let electronManualCheck = false;
+    let electronUpdateDownloaded = false;
 
     const DISMISS_KEY = "tm_updateDismissed";
 
@@ -46,21 +48,35 @@ window.Updater = (function () {
         const btn = $("checkUpdateBtn");
         if (btn) btn.addEventListener("click", () => checkForUpdates(true));
 
+        // Desktop updates run silently in the background: the main process
+        // checks on launch and periodically, downloads automatically, and
+        // installs when the app quits. Only the final "ready" notice is shown.
         window.electronAPI.onUpdateStatus((status) => {
-            if (status === "checking") setCheckingUI(true);
+            if (status === "checking" && electronManualCheck) setCheckingUI(true);
         });
         window.electronAPI.onUpdateAvailable((info) => {
             updateInfo = info;
-            showUpdateAvailable(info);
+            electronManualCheck = false;
+            setCheckingUI(false);
         });
-        window.electronAPI.onUpdateNotAvailable(() => hideUpdateUI());
+        window.electronAPI.onUpdateNotAvailable(() => {
+            setCheckingUI(false);
+            if (electronManualCheck) showToast("You are on the latest version.", "info");
+            electronManualCheck = false;
+            if (!electronUpdateDownloaded) hideUpdateUI();
+        });
         window.electronAPI.onUpdateError((msg) => {
-            hideUpdateUI();
-            showToast("Update check failed: " + msg, "error");
+            setCheckingUI(false);
+            if (electronManualCheck) showToast("Update check failed: " + msg, "error");
+            electronManualCheck = false;
+            if (!electronUpdateDownloaded) hideUpdateUI();
         });
         window.electronAPI.onUpdateProgress((p) => setDownloadProgress(p));
         window.electronAPI.onUpdateDownloaded((info) => {
             updateInfo = info;
+            electronUpdateDownloaded = true;
+            electronManualCheck = false;
+            setCheckingUI(false);
             showUpdateReadyToInstall(info);
         });
     }
@@ -302,10 +318,21 @@ window.Updater = (function () {
     async function checkForUpdates(manual = false) {
         if (isElectron()) {
             setCheckingUI(true);
+            electronManualCheck = Boolean(manual);
             try {
                 const res = await window.electronAPI.checkForUpdates();
-                if (!res.success && manual) showToast("Could not check for updates.", "error");
+                if (!res || !res.success) {
+                    electronManualCheck = false;
+                    setCheckingUI(false);
+                    if (manual) showToast("Could not check for updates." + (res && res.error ? " " + res.error : ""), "error");
+                } else if (res.status === "downloaded") {
+                    electronManualCheck = false;
+                    setCheckingUI(false);
+                    showUpdateReadyToInstall(updateInfo || {});
+                }
             } catch (_) {
+                electronManualCheck = false;
+                setCheckingUI(false);
                 if (manual) showToast("Could not check for updates.", "error");
             }
             return;
@@ -314,30 +341,19 @@ window.Updater = (function () {
     }
 
     function showUpdateAvailable(info) {
-        const container = $("updateNotifier");
-        if (!container) return;
-        const ver = info.version || "unknown";
-        container.innerHTML = `
-            <div class="update-alert alert alert-warning border-warning d-flex align-items-center" role="alert">
-                <div>
-                    <strong>Update available!</strong> Tech Monster v${escapeHtml(ver)} is ready.
-                </div>
-                <button class="btn btn-sm btn-primary ms-2" onclick="window.Updater.downloadUpdate()">Download</button>
-                <button class="btn btn-sm btn-link ms-2 text-decoration-none" onclick="window.Updater.hideUpdateUI()">Later</button>
-            </div>`;
-        container.classList.remove("d-none");
+        updateInfo = info;
     }
 
     function showUpdateReadyToInstall(info) {
         const container = $("updateNotifier");
         if (!container) return;
-        const ver = info.version || "unknown";
+        const ver = info && info.version ? " v" + escapeHtml(info.version) : "";
         container.innerHTML = `
             <div class="update-alert alert alert-success border-success d-flex align-items-center" role="alert">
                 <div>
-                    <strong>Update downloaded!</strong> Tech Monster v${escapeHtml(ver)} is ready to install.
+                    <strong>Update downloaded!</strong> Tech Monster${ver} will install automatically when you close the app.
                 </div>
-                <button class="btn btn-sm btn-success ms-2" onclick="window.Updater.installUpdate()">Restart &Install</button>
+                <button class="btn btn-sm btn-success ms-2" onclick="window.Updater.installUpdate()">Restart &amp; Update</button>
             </div>`;
         container.classList.remove("d-none");
     }
@@ -379,7 +395,7 @@ window.Updater = (function () {
 
     function installUpdate() {
         if (isElectron()) {
-            window.electronAPI.quitAndInstall();
+            window.electronAPI.quitAndInstall().catch(() => {});
             return;
         }
         if (isNative()) {

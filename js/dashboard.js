@@ -13,11 +13,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderBadgeChest(user);
     renderTopicRadar(user);
     renderProgressMap(user);
-    showLevelUpBanner();
     showMotivation(user.profile?.motivationStyle);
     await loadSubjects();
     loadDashboardHall();
     loadLiveEventsAndAssignments(user);
+});
+
+// Refresh coins/unlocks when a challenge reward or server sync updates the user.
+document.addEventListener("tm:user-updated", () => {
+    const user = Storage.getCurrentUser();
+    if (!user) return;
+    applyTheme(user.profile?.accent);
+    renderUser(user);
+    const select = document.getElementById("subjectSelect");
+    if (select && select.value) renderExamPrep(user, select.value);
 });
 
 function renderUser(user) {
@@ -29,6 +38,12 @@ function renderUser(user) {
     document.getElementById("bestScore").textContent = user.bestScore || 0;
     document.getElementById("userLevel").textContent = user.level || 1;
     document.getElementById("userStreak").textContent = user.streak || 0;
+    const coins = Number(user.coins || 0);
+    const dashboardCoins = document.getElementById("dashboardCoins");
+    if (dashboardCoins) dashboardCoins.textContent = String(coins);
+    const coinBalance = document.getElementById("coinBalance");
+    if (coinBalance) coinBalance.textContent = String(coins);
+    renderFeatureUnlocks(user);
     updateXPBar(user);
 }
 
@@ -113,26 +128,16 @@ function renderPreferences(user) {
     document.getElementById("prefFeedback").textContent = profile.feedbackMode === "instant" ? "instant" : "after quiz";
 }
 
-function renderPreferences(user) {
-    const profile = user.profile || {};
-    document.getElementById("prefQuizLength").textContent = profile.quizLength || 15;
-    document.getElementById("prefTimer").textContent = profile.timerMode || "standard";
-    document.getElementById("prefFeedback").textContent = profile.feedbackMode === "instant" ? "instant" : "after quiz";
-}
-
 /* ============================================================
    PREPARE FOR EXAM — coin-funded, time-limited unlock
+   Technical Drawing is always free.
    ============================================================ */
-const EXAM_PREP_PRICE_OPTIONS = [
-    { coins: 25, months: 1, label: "1 month" },
-    { coins: 50, months: 2, label: "2 months" },
-    { coins: 75, months: 5, label: "5 months" },
-    { coins: 100, months: 12, label: "1 year" }
-];
-
 function formatExpiry(expiry) {
-    const d = new Date(Number(expiry));
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return Storage.formatExpiryDate ? Storage.formatExpiryDate(expiry) : new Date(Number(expiry)).toLocaleDateString();
+}
+
+function formatDays(days) {
+    return Storage.formatDaysLabel ? Storage.formatDaysLabel(days) : `${days} days`;
 }
 
 function renderExamPrep(user, subject) {
@@ -146,12 +151,20 @@ function renderExamPrep(user, subject) {
     const startBtn = document.getElementById("startExamPrepBtn");
     if (!card || !subjEl || !locked || !unlocked) return;
 
-    subjEl.textContent = subject || "English";
-    coinsEl.textContent = Storage.getCoins ? Storage.getCoins() : 0;
+    const subjectName = subject || "English";
+    subjEl.textContent = subjectName;
+    const coins = Storage.getCoins ? Storage.getCoins() : 0;
+    if (coinsEl) coinsEl.textContent = coins;
 
-    const isUnlocked = Storage.isFeatureUnlocked(user, "exam_prep");
-    card.textContent = isUnlocked ? "Unlocked" : "Locked";
-    card.className = isUnlocked ? "badge bg-success text-white ms-2" : "badge bg-warning text-dark ms-2";
+    const isFree = Storage.isFeatureFreeForSubject("exam_prep", subjectName);
+    const isUnlocked = isFree || Storage.isFeatureUnlocked(user, "exam_prep");
+    if (isFree) {
+        card.textContent = "Free";
+        card.className = "badge bg-success text-white ms-2";
+    } else {
+        card.textContent = isUnlocked ? "Unlocked" : "Locked";
+        card.className = isUnlocked ? "badge bg-success text-white ms-2" : "badge bg-warning text-dark ms-2";
+    }
     card.style.fontSize = "0.75rem";
 
     locked.style.display = isUnlocked ? "none" : "";
@@ -160,33 +173,117 @@ function renderExamPrep(user, subject) {
     if (isUnlocked) {
         const unlocks = Storage.getFeatureUnlocks(user);
         const expiry = unlocks["exam_prep"];
-        if (expiry) expiryEl.textContent = "Active until " + formatExpiry(expiry) + ".";
+        if (isFree) expiryEl.textContent = "Free for Technical Drawing — always included.";
+        else if (expiry) expiryEl.textContent = "Active until " + formatExpiry(expiry) + ".";
         startBtn.onclick = () => {
-            localStorage.setItem("tm_examPrepSubject", subject || "English");
-            window.location.href = "quiz.html?mode=exam_prep&subject=" + encodeURIComponent(subject || "English");
+            localStorage.setItem("tm_examPrepSubject", subjectName);
+            window.location.href = "quiz.html?mode=exam_prep&subject=" + encodeURIComponent(subjectName);
         };
         return;
     }
 
     optionsBox.innerHTML = "";
-    EXAM_PREP_PRICE_OPTIONS.forEach(opt => {
+    Storage.featurePriceEntries("exam_prep").forEach(opt => {
         const btn = document.createElement("button");
         btn.className = "secondary-btn nav-action";
-        btn.textContent = `Unlock ${opt.label} (${opt.coins} coins)`;
+        const label = `Unlock ${formatDays(opt.days)} (${opt.coins} coins)`;
+        btn.textContent = label;
         btn.onclick = async () => {
             const res = await Storage.unlockFeature("exam_prep", opt.coins);
             if (res.success) {
                 btn.textContent = "Unlocked!";
                 btn.disabled = true;
                 btn.classList.replace("secondary-btn", "glass-btn");
-                renderExamPrep(Storage.getCurrentUser(), subject);
+                renderExamPrep(Storage.getCurrentUser(), subjectName);
             } else {
-                btn.textContent = res.error;
-                setTimeout(() => { btn.textContent = `Unlock ${opt.label} (${opt.coins} coins)`; }, 1500);
+                btn.textContent = (res && res.error) || "Could not unlock";
+                setTimeout(() => { btn.textContent = label; }, 1500);
             }
         };
         optionsBox.appendChild(btn);
     });
+}
+
+/* ============================================================
+   COIN PERKS — Double XP, Streak Shield, Premium Themes
+   ============================================================ */
+const COIN_FEATURES = [
+    { id: "double_xp", title: "Double XP", icon: "⚡", description: "Every quiz gives 2× XP while active." },
+    { id: "streak_shield", title: "Streak Shield", icon: "🛡️", description: "Keeps your daily streak alive if you miss a day." },
+    { id: "premium_themes", title: "Premium Themes", icon: "🎨", description: "Unlock Sunset Pro and Galaxy Pro accents in Settings." }
+];
+
+function renderFeatureUnlocks(user) {
+    const box = document.getElementById("featureUnlocks");
+    if (!box) return;
+    const coins = Number(user?.coins || 0);
+    const esc = v => Storage.escapeHTML(v);
+    box.innerHTML = "";
+    COIN_FEATURES.forEach(feature => {
+        const unlocks = Storage.getFeatureUnlocks(user);
+        const expiry = Number(unlocks[feature.id] || 0);
+        const active = Storage.isFeatureUnlocked(user, feature.id);
+        const card = document.createElement("div");
+        card.className = `feature-card ${active ? "is-active" : ""}`;
+        card.dataset.feature = feature.id;
+
+        const head = document.createElement("div");
+        head.className = "feature-head";
+        head.innerHTML = `<span class="feature-icon" aria-hidden="true">${feature.icon}</span>
+            <div><strong>${esc(feature.title)}</strong>${active
+                ? `<span class="feature-active-badge">Active until ${esc(formatExpiry(expiry))}</span>`
+                : `<span class="feature-sub">Locked</span>`}</div>`;
+
+        const desc = document.createElement("p");
+        desc.className = "feature-desc";
+        desc.textContent = feature.description;
+
+        const prices = document.createElement("div");
+        prices.className = "feature-prices";
+        Storage.featurePriceEntries(feature.id).forEach(opt => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "feature-price-btn";
+            const affordable = coins >= opt.coins;
+            btn.disabled = !affordable;
+            btn.title = affordable
+                ? `${active ? "Extend" : "Unlock"} for ${opt.coins} coins`
+                : `Need ${opt.coins - coins} more coins`;
+            btn.innerHTML = `<strong>${esc(formatDays(opt.days))}</strong><span>${opt.coins} 🪙</span>`;
+            btn.addEventListener("click", async () => {
+                btn.disabled = true;
+                btn.innerHTML = `<span>Unlocking…</span>`;
+                const res = await Storage.unlockFeature(feature.id, opt.coins);
+                const updated = Storage.getCurrentUser();
+                if (res && res.success) {
+                    applyTheme(updated?.profile?.accent);
+                    renderUser(updated);
+                    const sel = document.getElementById("subjectSelect");
+                    if (sel && sel.value) renderExamPrep(updated, sel.value);
+                    renderFeatureMessage(feature.id, `Unlocked for ${formatDays(res.days || opt.days)}!`, false);
+                } else {
+                    renderFeatureUnlocks(Storage.getCurrentUser());
+                    renderFeatureMessage(feature.id, (res && res.error) || "Could not unlock this perk.", true);
+                }
+            });
+            prices.appendChild(btn);
+        });
+
+        const msg = document.createElement("div");
+        msg.className = "feature-msg";
+        msg.dataset.featureMsg = feature.id;
+
+        card.append(head, desc, prices, msg);
+        box.appendChild(card);
+    });
+}
+
+function renderFeatureMessage(featureId, text, isError) {
+    const el = document.querySelector(`[data-feature-msg="${featureId}"]`);
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.toggle("text-danger", Boolean(isError));
+    el.classList.toggle("text-success", !isError && Boolean(text));
 }
 
 function renderBadges(user) {
@@ -212,18 +309,20 @@ function renderBadgeChest(user) {
     chest.innerHTML = `<h6>Badge Chest</h6><div class="chest-grid"></div><div class="chest-empty"></div>`;
     const grid = chest.querySelector(".chest-grid");
     const empty = chest.querySelector(".chest-empty");
-    let shown = 0;
+    let lockedShown = 0;
     all.forEach(b => {
         const isEarned = earned.has(b.id);
-        // Show earned badges + next 2 locked badges as goals
-        if (!isEarned && shown >= 2) return;
+        // Show every earned badge + the next 2 locked badges as goals.
+        if (!isEarned) {
+            if (lockedShown >= 2) return;
+            lockedShown++;
+        }
         const badge = document.createElement("span");
         badge.className = `tm-badge ${isEarned ? "" : "locked"} ${isEarned ? "new" : ""}`;
         badge.textContent = b.name;
         if (isEarned) badge.title = "Earned";
         else badge.title = "Locked — keep playing";
         grid.appendChild(badge);
-        shown++;
     });
     empty.textContent = earned.size >= all.length ? "Chest complete — you've earned them all!" : `Earned ${earned.size} of ${all.length} badges.`;
 }
@@ -389,31 +488,6 @@ function renderDashboardHall(users) {
 
 function applyTheme(accent = "blue") { document.body.dataset.accent = accent; }
 function logout() { Storage.clearSession(); window.location.href = "index.html"; }
-
-function showLevelUpBanner() {
-    const pending = Storage.pendingLevelUp ? Storage.pendingLevelUp() : null;
-    if (!pending) return;
-    const banner = document.createElement("div");
-    banner.className = "level-up-banner";
-    banner.innerHTML = `
-        <div class="lu-inner">
-            <div class="lu-emoji">🎉</div>
-            <div class="lu-title">Level ${pending.to} Reached!</div>
-            <div class="lu-sub">You leveled up from ${pending.from} to ${pending.to}. Keep the momentum going.</div>
-            <div class="lu-coins">+${pending.coins || 0} Tech Coins</div>
-            <button class="lu-claim" type="button">Awesome!</button>
-        </div>
-    `;
-    document.body.appendChild(banner);
-    banner.querySelector(".lu-claim").onclick = () => {
-        banner.remove();
-        try { localStorage.removeItem("tm_pendingLevelUp"); } catch (_) {}
-    };
-    setTimeout(() => {
-        if (banner.parentNode) banner.remove();
-        try { localStorage.removeItem("tm_pendingLevelUp"); } catch (_) {}
-    }, 8000);
-}
 
 async function loadLiveEventsAndAssignments(user) {
     const subject = localStorage.getItem("tm_selectedSubject") || "Technical Drawing";

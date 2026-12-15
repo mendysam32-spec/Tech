@@ -2,6 +2,7 @@ let selectedAvatar = "avatar1";
 let selectedAccent = "blue";
 let selectedPhoto = "";
 let settingsUser = null;
+let premiumPanelOpen = false;
 
 document.addEventListener("DOMContentLoaded", () => {
     settingsUser = Storage.getCurrentUser();
@@ -12,6 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     selectedAvatar = settingsUser.profile?.avatar || "avatar1";
     selectedAccent = settingsUser.profile?.accent || "blue";
+    if (!Storage.isThemeUnlocked(settingsUser, selectedAccent)) selectedAccent = "blue";
     selectedPhoto = settingsUser.profile?.profilePhoto || "";
     renderAvatarPicker();
     renderThemePicker();
@@ -78,24 +80,113 @@ function renderAvatarPicker() {
     });
 }
 
+function formatDays(days) {
+    return Storage.formatDaysLabel ? Storage.formatDaysLabel(days) : `${days} days`;
+}
+
+function formatExpiry(expiry) {
+    return Storage.formatExpiryDate ? Storage.formatExpiryDate(expiry) : new Date(Number(expiry)).toLocaleDateString();
+}
+
+function isPremiumTheme(themeId) {
+    return themeId === "sunset" || themeId === "galaxy";
+}
+
 function renderThemePicker() {
     const picker = document.getElementById("themePicker");
+    if (!picker) return;
     picker.innerHTML = "";
+    settingsUser = Storage.getCurrentUser() || settingsUser;
 
     TM_THEMES.forEach(theme => {
         const unlocked = Storage.isThemeUnlocked(settingsUser, theme.id);
+        const premium = isPremiumTheme(theme.id);
         const button = document.createElement("button");
         button.type = "button";
-        button.className = `accent-swatch ${theme.id} ${theme.id === selectedAccent ? "selected" : ""} ${unlocked ? "" : "locked"}`;
-        button.textContent = unlocked ? "" : "x";
-        button.title = unlocked ? theme.name : `${theme.name} is locked`;
-        button.disabled = !unlocked;
+        button.className = `accent-swatch ${theme.id} ${premium ? "premium" : ""} ${theme.id === selectedAccent ? "selected" : ""} ${unlocked ? "" : "locked"}`;
+        button.textContent = unlocked ? "" : (premium ? "🪙" : "x");
+        button.title = unlocked ? theme.name : (premium ? `${theme.name} — unlock with coins` : `${theme.name} is locked`);
+        button.setAttribute("aria-label", theme.name);
+        button.disabled = !unlocked && !premium;
         button.addEventListener("click", () => {
+            if (!unlocked) {
+                renderPremiumThemePanel(true);
+                return;
+            }
             selectedAccent = theme.id;
             document.body.dataset.accent = selectedAccent;
             renderThemePicker();
         });
         picker.appendChild(button);
+    });
+    renderPremiumThemePanel(premiumPanelOpen);
+}
+
+function renderPremiumThemePanel(open = premiumPanelOpen) {
+    premiumPanelOpen = Boolean(open);
+    const panel = document.getElementById("premiumThemePanel");
+    if (!panel) return;
+    if (!premiumPanelOpen) {
+        panel.style.display = "none";
+        panel.innerHTML = "";
+        return;
+    }
+    const user = Storage.getCurrentUser() || settingsUser;
+    const active = Storage.isFeatureUnlocked(user, "premium_themes");
+    const unlocks = Storage.getFeatureUnlocks(user);
+    const expiry = Number(unlocks.premium_themes || 0);
+    const coins = Number(user?.coins || 0);
+    panel.style.display = "";
+    panel.innerHTML = `
+        <div class="premium-theme-head">
+            <strong>${active ? "🎨 Premium Themes active" : "🔒 Unlock Premium Themes"}</strong>
+            <button type="button" class="premium-close" aria-label="Close">✕</button>
+        </div>
+        <p class="small mb-2">${active
+            ? `Sunset Pro and Galaxy Pro are available until ${Storage.escapeHTML(formatExpiry(expiry))}.`
+            : "Spend your gold coins to unlock the Sunset Pro and Galaxy Pro accents."}</p>
+        <div class="premium-options d-flex flex-wrap gap-2"></div>
+        <div class="small text-muted mt-2">Your coins: <strong>${coins}</strong> 🪙 · <a href="challenges.html" class="tm-link tm-nav-keep">Earn coins from challenges</a></div>
+        <div class="small mt-1" id="premiumThemeMessage"></div>`;
+    panel.querySelector(".premium-close").addEventListener("click", () => renderPremiumThemePanel(false));
+
+    const options = panel.querySelector(".premium-options");
+    Storage.featurePriceEntries("premium_themes").forEach(opt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "feature-price-btn";
+        const affordable = coins >= opt.coins;
+        btn.disabled = !affordable;
+        btn.title = affordable ? `${active ? "Extend" : "Unlock"} for ${opt.coins} coins` : `Need ${opt.coins - coins} more coins`;
+        btn.innerHTML = `<strong>${Storage.escapeHTML(formatDays(opt.days))}</strong><span>${opt.coins} 🪙</span>`;
+        btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            const res = await Storage.unlockFeature("premium_themes", opt.coins);
+            if (res && res.success) {
+                settingsUser = Storage.getCurrentUser() || settingsUser;
+                if (!isPremiumTheme(selectedAccent)) {
+                    selectedAccent = "sunset";
+                    document.body.dataset.accent = selectedAccent;
+                }
+                renderThemePicker();
+                renderPremiumThemePanel(true);
+                const msg = document.getElementById("premiumThemeMessage");
+                if (msg) {
+                    msg.className = "small mt-1 text-success";
+                    msg.textContent = `Premium themes unlocked for ${formatDays(res.days || opt.days)}! Pick Sunset Pro or Galaxy Pro above.`;
+                }
+                const settingsMsg = document.getElementById("settingsMessage");
+                if (settingsMsg) settingsMsg.textContent = "Premium themes unlocked. Save your account to keep your new accent.";
+            } else {
+                renderPremiumThemePanel(true);
+                const msg = document.getElementById("premiumThemeMessage");
+                if (msg) {
+                    msg.className = "small mt-1 text-danger";
+                    msg.textContent = (res && res.error) || "Could not unlock premium themes.";
+                }
+            }
+        });
+        options.appendChild(btn);
     });
 }
 
@@ -158,11 +249,15 @@ async function saveSettings(event) {
         const data = await API.saveProfile(profile);
         Storage.adoptServerUser(data.user);
         settingsUser = Storage.getCurrentUser();
+        selectedAccent = settingsUser.profile?.accent || selectedAccent;
+        renderThemePicker();
         hydrateForm(settingsUser);
         msg.textContent = "Saved. Your account behavior has been updated.";
     } catch (_) {
         Storage.applyProfile(profile);
         settingsUser = Storage.getCurrentUser();
+        selectedAccent = settingsUser.profile?.accent || selectedAccent;
+        renderThemePicker();
         hydrateForm(settingsUser);
         msg.textContent = "Saved locally. Cloud sync will work when the API is available.";
     }

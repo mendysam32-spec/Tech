@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Daily &amp; Weekly Challenges | Tech Monster</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="css/levelup.css">
+
+    <link rel="stylesheet" href="css/bootstrap.min.css">
+    <link rel="stylesheet" href="css/theme.css">
+</head>
+
+<body>
+
+<nav class="navbar navbar-dark shadow-sm">
+    <div class="container">
+        <span class="app-logo">Tech Monster</span>
+        <div class="d-flex gap-2 align-items-center">
+            <a class="secondary-btn nav-action tm-nav-keep" href="dashboard.html">Dashboard</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-4 mb-5">
+    <div class="hero-panel p-4 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h2 class="fw-bold mb-1">Daily &amp; Weekly Challenges</h2>
+                <p class="mb-0 text-muted">Complete challenges with real quiz results, then claim your coins. Progress is verified in the cloud when you are online and saved on this device when offline.</p>
+            </div>
+            <div class="coins-pill coins-pill-lg" title="Gold coins">
+                🪙 <strong id="challengesCoins">0</strong>
+                <span class="coins-pill-label">coins</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="challengesNotice" class="challenge-notice mb-4" style="display:none;"></div>
+    <div id="challengesApp" class="challenge-app"></div>
+</div>
+
+<div id="updateNotifier" class="d-none"></div>
+<footer class="brand-footer signature-footer"><span class="signature-mark">S&amp;P Group</span><span class="signature-line">Created by S&amp;P Groups • Tech Monster Signature</span> <span id="appVersion" class="text-muted ms-2"></span></footer>
+
+<script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/subjects.js"></script>
+<script src="js/api.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/challenges.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/sw-register.js"></script>
+<script src="js/updater.js"></script>
+<script src="js/levelup.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const pending = LevelUp.pending();
+    if (pending) {
+        await LevelUp.show(pending);
+        LevelUp.clearPending();
+    }
+});
+</script>
+</body>
+</html>

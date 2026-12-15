@@ -9,9 +9,22 @@ import {
   unlockedBadges,
   normalizeUnlockedAvatars,
   levelFromXP,
-  levelRewardCoins
+  levelRewardCoins,
+  isFeatureActive
 } from "./_utils.js";
 import { STATIC_QUESTION_KEYS } from "./_staticQuestionKey.js";
+import { applyQuizToChallenges, DAY_MS } from "./_challenges.js";
+
+// Offline attempts are replayed later; attribute their challenge progress to
+// the UTC day/week they were completed in. Bounded to a recent window and
+// never in the future so old periods cannot be farmed.
+function challengeAttemptTime(value, now) {
+  const ts = Number(value);
+  if (!Number.isFinite(ts) || ts <= 0) return now;
+  const nowMs = now.getTime();
+  if (ts < nowMs - 14 * DAY_MS || ts > nowMs + 5 * 60 * 1000) return now;
+  return new Date(ts);
+}
 
 export async function onRequestOptions() {
   return json({ ok: true });
@@ -22,7 +35,7 @@ export async function onRequestPost({ request, env }) {
     const user = await getUserFromToken(env, request);
     if (!user) return json({ error: "Please login again." }, 401);
 
-    const { topicResults, subject } = await request.json();
+    const { topicResults, subject, attemptedAt } = await request.json();
     const submitted = Array.isArray(topicResults) ? topicResults.slice(0, 200) : [];
     if (!submitted.length) return json({ error: "Quiz results are required." }, 400);
 
@@ -71,8 +84,14 @@ export async function onRequestPost({ request, env }) {
     const correctCount = verifiedResults.reduce((sum, item) => sum + (item.correct ? 1 : 0), 0);
     const cleanScore = Math.max(0, Math.min(100, Math.round((correctCount / verifiedResults.length) * 100)));
 
+    const now = new Date();
+    const nowMs = now.getTime();
+    // Coin-unlocked boosts: 2x XP while active, and Streak Shield keeps a
+    // streak alive when at least one day was missed.
+    const doubleXp = isFeatureActive(user, "double_xp", nowMs);
+    const xpGained = cleanScore * (doubleXp ? 2 : 1);
     const previousLevel = levelFromXP(user.xp || 0);
-    const xp = Number(user.xp || 0) + cleanScore;
+    const xp = Number(user.xp || 0) + xpGained;
     const level = levelFromXP(xp);
     let coinsAwarded = 0;
     for (let nextLevel = previousLevel + 1; nextLevel <= level; nextLevel++) {
@@ -85,7 +104,12 @@ export async function onRequestPost({ request, env }) {
     const today = todayKey();
     const playedToday = user.last_played_date === today;
     const playedYesterday = user.last_played_date === yesterdayKey();
-    const streak = playedToday ? Number(user.streak || 0) : (playedYesterday ? Number(user.streak || 0) + 1 : 1);
+    const shieldActive = isFeatureActive(user, "streak_shield", nowMs);
+    let streak;
+    if (playedToday) streak = Number(user.streak || 0);
+    else if (playedYesterday) streak = Number(user.streak || 0) + 1;
+    else if (shieldActive && Number(user.streak || 0) > 0) streak = Number(user.streak || 0) + 1;
+    else streak = 1;
     const dailyQuizCount = playedToday ? Number(user.daily_quiz_count || 0) + 1 : 1;
     const topicStats = mergeTopicStats(parseJson(user.topic_stats, {}), verifiedResults, quizSubject);
 
@@ -134,10 +158,25 @@ export async function onRequestPost({ request, env }) {
       user.id
     ).run();
 
+    // Challenge progress is derived only from the server-verified score above.
+    // A missing challenges table must never block saving a quiz score.
+    let challengeProgress = [];
+    try {
+      challengeProgress = await applyQuizToChallenges(env, user.id, {
+        score: cleanScore,
+        correctCount,
+        total: verifiedResults.length,
+        xpGained
+      }, challengeAttemptTime(attemptedAt, now));
+    } catch (_) {}
+
     const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
     return json({
       user: publicUser(updated),
-      levelUp: coinsAwarded > 0 ? { from: previousLevel, to: level, coins: coinsAwarded } : null
+      levelUp: coinsAwarded > 0 ? { from: previousLevel, to: level, coins: coinsAwarded } : null,
+      xpGained,
+      boosted: doubleXp,
+      challengeProgress
     });
   } catch (error) {
     return json({ error: "Could not save score." }, 500);

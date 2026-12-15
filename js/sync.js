@@ -60,7 +60,11 @@ window.Sync = {
                 if (item.body) init.body = item.body;
                 const apiBase = (window.API && (API.remoteBase || API.base)) || "/api";
                 const res = await fetch(apiBase + item.path, init);
-                if (!res.ok) throw new Error("HTTP " + res.status);
+                if (!res.ok) {
+                    const error = new Error("HTTP " + res.status);
+                    error.status = res.status;
+                    throw error;
+                }
                 const data = await res.json().catch(() => ({}));
                 flushed++;
 
@@ -70,13 +74,24 @@ window.Sync = {
                         localStorage.setItem("tm_sessionToken", curToken);
                     }
                     if (data.user) this.storeSyncedUser(data.user);
-                } else if (data.user && (item.path === "/score" || item.path === "/profile" || item.path === "/economy")) {
+                } else if (data.user && (item.path === "/score" || item.path === "/profile" || item.path === "/economy" || item.path === "/challenges")) {
                     // Keep the device copy matching the server after replaying
                     // offline progress, so later online reads stay consistent.
                     this.storeSyncedUser(data.user);
+                    if (item.path === "/score" && Array.isArray(data.challengeProgress) &&
+                        typeof TMChallenges !== "undefined" && TMChallenges.mirrorItems) {
+                        try { TMChallenges.mirrorItems(data.challengeProgress); } catch (_) {}
+                    }
                 }
             } catch (err) {
-                remaining.push(item);
+                const status = Number(err.status || 0);
+                // Auth, timeout and rate-limit responses can succeed after the
+                // session refreshes, so keep those queued. Other 4xx responses
+                // (already claimed, not completed, invalid payload) will never
+                // become valid on retry, so drop them instead of looping.
+                const retryable = status === 401 || status === 403 || status === 408 || status === 429 ||
+                    !(status >= 400 && status < 500);
+                if (retryable) remaining.push(item);
                 this.setStatus({ lastError: String(err.message || err), lastAttempt: Date.now() });
             }
         }
@@ -131,9 +146,11 @@ document.addEventListener("visibilitychange", () => {
     } catch (_) {}
 })();
 
-window.addEventListener("beforeunload", () => {
+window.addEventListener("beforeunload", async (e) => {
     const q = window.Sync.queue();
     if (q.length && navigator.onLine) {
-        window.Sync.flush();
+        try {
+            await window.Sync.flush();
+        } catch (_) {}
     }
 });

@@ -31,6 +31,7 @@
         <p class="lead">XP Earned: <strong id="xpEarned"></strong></p>
         <p>Current Level: <strong id="currentLevel"></strong></p>
         <p id="resultFocus" class="fw-bold text-primary"></p>
+        <div id="resultChallenges" class="result-challenges" style="display:none;"></div>
 
         <div id="avatarUnlockMessage" class="memory-tip mb-3" style="display:none;"></div><div id="resultBadges" class="badge-shelf justify-content-center mb-4"></div>
 
@@ -54,17 +55,13 @@
 <script src="js/subjects.js"></script>
 <script src="js/api.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/challenges.js"></script>
 <script src="data/english-book.js"></script>
 <script src="data/science-book.js"></script>
 <script src="data/ses-book.js"></script>
 <script src="data/notes-maths.js"></script>
 <script src="js/result.js"></script>
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-    const score = parseInt(document.getElementById("finalScore").innerText, 10);
-    if (score >= 80) startConfetti();
-});
-
 function startConfetti() {
     const canvas = document.getElementById("confettiCanvas");
     const ctx = canvas.getContext("2d");

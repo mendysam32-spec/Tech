@@ -309,7 +309,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (_) {}
             }
 
-            const remembered = Storage.rememberAccount(serverUser, password);
+            const remembered = Storage.rememberAccount(serverUser);
             if (!remembered.success) {
                 msg.style.color = "#dc2626";
                 msg.textContent = remembered.error || "Could not save this account.";
@@ -334,16 +334,19 @@ document.addEventListener("DOMContentLoaded", () => {
             // Offline/local fallback for student accounts only. Staff login must be cloud-secured.
             let users = Storage.getUsers();
             let existingUser = users.find(u => Storage.accountKey(u) === Storage.accountKey(username));
-            if (existingUser && existingUser.password && existingUser.password !== password) {
-                msg.textContent = "Wrong password for this account.";
-                return;
+            if (existingUser && existingUser.password) {
+                const inputHash = await Storage.hashPassword(password);
+                if (existingUser.password !== inputHash) {
+                    msg.textContent = "Wrong password for this account.";
+                    return;
+                }
             }
             if (!existingUser) {
                 existingUser = {
                     username,
                     name: username,
                     class: "General",
-                    password,
+                    password: await Storage.hashPassword(password),
                     xp: 0,
                     level: 1,
                     bestScore: 0,
@@ -359,14 +362,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 users.push(existingUser);
                 Storage.saveUsers(users);
             }
-            const remembered = Storage.rememberAccount(existingUser, password);
+            const remembered = Storage.rememberAccount(existingUser);
             if (!remembered.success) {
                 msg.style.color = "#dc2626";
                 msg.textContent = remembered.error || "Could not save this account.";
                 return;
             }
             Storage.setCurrentUser(Storage.findUserByAccountKey(Storage.accountKey(existingUser)) || existingUser);
-            if (window.Sync) window.Sync.enqueue({ path: "/unified-login", method: "POST", body: JSON.stringify({ username, password }) });
+            if (window.Sync) window.Sync.enqueue({ path: "/unified-login", method: "POST", body: JSON.stringify({ username }) });
             window.location.href = "dashboard.html";
         }
     });

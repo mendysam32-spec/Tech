@@ -55,7 +55,10 @@ If your D1 database was created before this upgrade, run:
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_recommendations.sql
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_economy.sql
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_ses_notes.sql
+wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_challenges.sql
 ```
+
+> **Daily & Weekly Challenges.** `upgrade_challenges.sql` creates the `challenge_progress` table used to track challenge progress from server-verified quiz scores and to pay out coin rewards once. Without it, the Challenges page falls back to on-device progress.
 
 If D1 says a column already exists, ignore that line and run the remaining statements from the SQL file.
 

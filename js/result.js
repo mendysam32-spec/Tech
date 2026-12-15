@@ -7,8 +7,20 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
+    const lastReward = (typeof TMChallenges !== "undefined" && TMChallenges.getLastReward)
+        ? TMChallenges.getLastReward()
+        : null;
     document.getElementById("finalScore").textContent = score + "%";
-    document.getElementById("xpEarned").textContent = score;
+    document.getElementById("xpEarned").textContent = Number(lastReward?.xpGained ?? score);
+    if (lastReward?.boosted) {
+        const xpEl = document.getElementById("xpEarned");
+        if (xpEl) {
+            const pill = document.createElement("span");
+            pill.className = "result-boost-pill";
+            pill.textContent = "⚡ Double XP";
+            xpEl.insertAdjacentElement("afterend", pill);
+        }
+    }
     document.getElementById("currentLevel").textContent = user.level || 1;
     Storage.renderIdentity(document.getElementById("avatarReaction"), user);
 
@@ -48,11 +60,41 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     } catch (_) {}
     renderAvatarUnlockMessage();
+    renderChallengeRewards(lastReward);
     renderResultBadges(user);
     renderResultFocus(user);
     renderReturnToChapter();
     setupMomentumButtons();
 });
+
+function renderChallengeRewards(reward) {
+    const box = document.getElementById("resultChallenges");
+    if (!box) return;
+    const items = Array.isArray(reward?.challenges) ? reward.challenges : [];
+    const justCompleted = items.filter(item => item && item.justCompleted);
+    const claimable = items.filter(item => item && item.completed && !item.claimed);
+    const extraClaimable = claimable.filter(item => !item.justCompleted).length;
+    if (!reward || (!reward.boosted && !justCompleted.length && !extraClaimable)) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    const lines = [];
+    if (reward.boosted) {
+        lines.push(`<div class="result-reward-line"><span>⚡ Double XP was active — every XP point counted twice.</span></div>`);
+    }
+    justCompleted.forEach(item => {
+        const icon = Storage.escapeHTML(item.icon || "🎯");
+        const title = Storage.escapeHTML(item.title || "Challenge");
+        const coins = Number(item.reward) || 0;
+        lines.push(`<div class="result-reward-line"><span>${icon} Challenge complete: <strong>${title}</strong> (+${coins} 🪙)</span><a class="result-reward-link tm-nav-keep" href="challenges.html">Claim →</a></div>`);
+    });
+    if (extraClaimable > 0) {
+        lines.push(`<div class="result-reward-line"><span>🎁 ${extraClaimable} more challenge reward${extraClaimable === 1 ? "" : "s"} ready to claim.</span><a class="result-reward-link tm-nav-keep" href="challenges.html">Open Challenges →</a></div>`);
+    }
+    box.style.display = "";
+    box.innerHTML = `<div class="result-reward-card">${lines.join("")}</div>`;
+}
 
 function setupMomentumButtons() {
     const review = JSON.parse(localStorage.getItem("tm_review") || "null");

@@ -1,6 +1,6 @@
 -- Run this once if your D1 database was created before this upgrade.
 -- If D1 says "duplicate column name: username", ignore that line and continue with the CREATE TABLE statements below.
-ALTER TABLE students ADD COLUMN username TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS username TEXT;
 UPDATE students SET username = lower(replace(name, ' ', '.')) WHERE username IS NULL OR username = '';
 
 CREATE TABLE IF NOT EXISTS staff_users (

@@ -9,6 +9,7 @@ const version = pkg.version;
 const HTML_FILES = [
     "index.html",
     "dashboard.html",
+    "challenges.html",
     "library.html",
     "notes.html",
     "quiz.html",

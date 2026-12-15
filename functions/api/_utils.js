@@ -7,10 +7,18 @@ const DEFAULT_PROFILE = {
 };
 
 // Coin economy is server-owned. Keep these values in sync with js/storage.js.
+// Feature -> { coin price: duration in days }.
+// Exam Prep is always free for Technical Drawing (handled in the client); the
+// other features are app-wide unlocks. Coins can only be earned for now, so the
+// same table is ready for paid coin packs later without changing entitlements.
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const MONTH_MS = 30 * DAY_MS;
 export const FEATURE_PRICES = Object.freeze({
-  exam_prep: Object.freeze({ 25: 1, 50: 2, 75: 5, 100: 12 })
+  exam_prep: Object.freeze({ 25: 30, 50: 60, 75: 150, 100: 365 }),
+  double_xp: Object.freeze({ 40: 1, 150: 7, 400: 30 }),
+  streak_shield: Object.freeze({ 50: 7, 150: 30 }),
+  premium_themes: Object.freeze({ 100: 30, 250: 90, 500: 365 })
 });
-export const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 export function levelRewardCoins(nextLevel) {
   return Math.round(75 * Number(nextLevel || 0));
 }
@@ -24,6 +32,12 @@ export function normalizeFeatureUnlocks(value) {
   });
   return unlocks;
 }
+export function isFeatureActive(user, featureId, now = Date.now()) {
+  if (!user) return false;
+  const raw = user.feature_unlocks !== undefined ? user.feature_unlocks : user.featureUnlocks;
+  const unlocks = normalizeFeatureUnlocks(raw);
+  return Number(unlocks[featureId] || 0) > now;
+}
 
 const BADGES = [
   { id: "first_quiz", rule: user => Number(user.total_quizzes || 0) >= 1 },
@@ -34,16 +48,20 @@ const BADGES = [
   { id: "ultimate_gold", rule: user => canUseUltimate(user) }
 ];
 
-export function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization"
+export function json(data, status = 200, request) {
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  };
+  // Reflect same-origin/.pages.dev origin instead of wildcard (*).
+  if (request) {
+    const origin = request.headers.get("Origin") || "";
+    if (origin && origin.endsWith(".pages.dev")) {
+      headers["Access-Control-Allow-Origin"] = origin;
     }
-  });
+  }
+  return new Response(JSON.stringify(data), { status, headers });
 }
 export function parseJson(value, fallback) { if (!value) return fallback; try { return JSON.parse(value); } catch (_) { return fallback; } }
 export async function hashPassword(password) { const encoded = new TextEncoder().encode(password); const hashBuffer = await crypto.subtle.digest("SHA-256", encoded); return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join(""); }

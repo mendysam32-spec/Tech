@@ -1,8 +1,8 @@
 window.TMSubjects = (function () {
     // Android app: only Technical Drawing and SES are bundled for offline use.
     // Other subjects (and the web/PWA build) keep the existing offline policy.
-    const ANDROID_OFFLINE_SUBJECTS = ["Technical Drawing", "SES"];
-    const WEB_OFFLINE_SUBJECTS = ["Technical Drawing", "English", "Maths", "SES"];
+    const ANDROID_OFFLINE_SUBJECTS = ["Technical Drawing"];
+    const WEB_OFFLINE_SUBJECTS = ["Technical Drawing", "English", "Maths", "Science", "SES"];
     const DEFAULT_SUBJECTS = ["Technical Drawing", "English", "Maths", "Science", "SES"];
 
     function isNativeApp() {

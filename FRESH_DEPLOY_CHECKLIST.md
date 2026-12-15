@@ -17,9 +17,12 @@ wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_student_access.
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_admin_recovery.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_subject.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_notes.sql
+wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_challenges.sql
 ```
 
 > Run `upgrade_economy.sql` before deploying. Quiz saving and coin purchases need the `coins` and `feature_unlocks` columns.
+
+> Run `upgrade_challenges.sql` to enable Daily & Weekly Challenges. `/api/score` still saves progress without it, but `/api/challenges` needs the `challenge_progress` table.
 
 > `upgrade_ses_notes.sql` seeds the SES theory sections as editable cloud notes. It is optional for reading (the Library Theory tab falls back to bundled data) but needed before staff can edit theory from the control center. Regenerate it with `node scripts/seed-ses-theory-notes.cjs` whenever `data/ses-theory.js` changes.
 
