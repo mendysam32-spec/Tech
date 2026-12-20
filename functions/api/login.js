@@ -1,4 +1,4 @@
-import { json, hashPassword, publicUser, cleanDisplay } from "./_utils.js";
+import { json, hashPassword, verifyPassword, publicUser, cleanDisplay } from "./_utils.js";
 
 const STARTER_PROFILE = JSON.stringify({
   avatar: "avatar1",
@@ -27,18 +27,29 @@ export async function onRequestPost({ request, env }) {
     const cleanName = cleanDisplay(name || username, 80);
     const cleanUsername = String(username || name).trim().toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 50);
     const cleanClass = String(studentClass || "General").trim();
-    const passwordHash = await hashPassword(String(password));
+    const passwordText = String(password);
 
     let user = await env.DB.prepare(
       "SELECT * FROM students WHERE lower(username) = lower(?) OR (lower(name) = lower(?) AND student_class = ?) LIMIT 1"
     ).bind(cleanUsername, cleanName, cleanClass).first();
 
-    if (user && user.password_hash !== passwordHash) {
-      return json({ error: "Wrong password for this student account." }, 401);
+    if (user) {
+      const check = await verifyPassword(passwordText, user.password_hash);
+      if (!check.ok) {
+        return json({ error: "Wrong password for this student account." }, 401);
+      }
+      if (check.needsRehash) {
+        const newHash = await hashPassword(passwordText);
+        await env.DB.prepare(
+          "UPDATE students SET password_hash = ?, updated_at = datetime('now') WHERE id = ?"
+        ).bind(newHash, user.id).run().catch(() => {});
+        user.password_hash = newHash;
+      }
     }
 
     if (!user) {
       const id = crypto.randomUUID();
+      const passwordHash = await hashPassword(passwordText);
       await env.DB.prepare(
         `INSERT INTO students (
           id, username, name, student_class, password_hash, xp, level, best_score, total_quizzes,

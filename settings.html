@@ -9,6 +9,7 @@
 
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/onboarding.css">
 </head>
 
 <body>
@@ -113,6 +114,22 @@
         </div>
     </form>
 
+    <div class="glass-card p-4 mt-4" id="helpTipsCard">
+        <h4>Help &amp; Tips</h4>
+        <p class="small text-muted mb-3">Control the welcome tour and in-app tips, or get help whenever you need it.</p>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="tipsEnabled">
+            <label class="form-check-label" for="tipsEnabled"><strong>Show tips &amp; tutorial prompts</strong></label>
+        </div>
+        <p class="small text-muted mb-0 mt-1">When this is on, new accounts see the welcome tour and a daily tip on the dashboard. Turn it off if you prefer a clean screen — you can still replay the tour any time.</p>
+        <div id="tipsMessage" class="small mt-2" role="status" aria-live="polite"></div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="button" class="glass-btn" id="replayTourBtn">Replay welcome tour</button>
+            <a href="help.html" class="secondary-btn tm-nav-keep">Open Help Center</a>
+            <a href="contact.html" class="secondary-btn tm-nav-keep">Contact support</a>
+        </div>
+    </div>
+
     <div class="glass-card p-4 mt-4">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h4 class="mb-0">Accounts on This Device</h4>
@@ -125,7 +142,7 @@
 </div>
 
 <div id="updateNotifier" class="d-none"></div>
-<footer class="brand-footer signature-footer"><span class="signature-mark">S&amp;P Group</span><span class="signature-line">Created by S&amp;P Groups • Tech Monster Signature</span> <span id="appVersion" class="text-muted ms-2"></span></footer>
+<footer class="brand-footer signature-footer"><span class="signature-mark">S&amp;P Group</span><span class="signature-line">Created by S&amp;P Groups • Tech Monster Signature</span> <span id="appVersion" class="text-muted ms-2"></span><nav class="legal-links" aria-label="Information pages"><a href="help.html">Help Center</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="safeguarding.html">Safeguarding</a></nav></footer>
 
 <script src="js/bootstrap.bundle.min.js"></script>
 <script src="js/config.js"></script>
@@ -135,6 +152,7 @@
 <script src="js/settings.js"></script>
 
 <script src="js/nav.js"></script>
+<script src="js/onboarding.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/sw-register.js"></script>
 <script src="js/updater.js"></script>

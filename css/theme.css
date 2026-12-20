@@ -2246,3 +2246,108 @@ body[data-accent="dark"] .challenge-reward {
 
 body[data-accent="dark"] .feature-price-btn { background: rgba(30, 41, 59, 0.9); border-color: rgba(148, 163, 184, 0.3); color: #dbeafe; }
 body[data-accent="dark"] .result-reward-card { background: rgba(15, 23, 42, 0.78); border-color: rgba(251, 191, 36, 0.3); color: #e2e8f0; }
+
+/* ===== Pilot Impact Snapshot (Admin / Teacher) ===== */
+.impact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 14px 0 4px;
+}
+.impact-tile {
+    background: rgba(255, 255, 255, .74);
+    border: 1px solid rgba(15, 23, 42, .08);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+.impact-tile .impact-value {
+    font-size: 1.35rem;
+    font-weight: 850;
+    line-height: 1.1;
+    color: #0f172a;
+}
+.impact-tile .impact-label {
+    margin-top: 4px;
+    font-size: .72rem;
+    font-weight: 850;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+.impact-tile .impact-sub {
+    margin-top: 2px;
+    font-size: .78rem;
+    color: #64748b;
+}
+.impact-section-title {
+    margin: 16px 0 6px;
+    font-size: .8rem;
+    font-weight: 850;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #475569;
+}
+.impact-table-wrap { overflow-x: auto; }
+.impact-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .88rem;
+}
+.impact-table th,
+.impact-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(15, 23, 42, .08);
+    text-align: left;
+    white-space: nowrap;
+}
+.impact-table th {
+    font-size: .72rem;
+    font-weight: 850;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+.impact-table .num { text-align: right; }
+.impact-pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 850;
+    text-transform: capitalize;
+}
+.impact-pill.strong { background: #dcfce7; color: #166534; }
+.impact-pill.developing { background: #fef3c7; color: #92400e; }
+.impact-pill.support { background: #fee2e2; color: #991b1b; }
+.impact-note {
+    margin-top: 10px;
+    font-size: .8rem;
+    color: #64748b;
+}
+body[data-accent="dark"] .impact-tile {
+    background: rgba(30, 41, 59, .85);
+    border-color: rgba(148, 163, 184, .22);
+}
+body[data-accent="dark"] .impact-tile .impact-value { color: #f8fafc; }
+body[data-accent="dark"] .impact-tile .impact-label,
+body[data-accent="dark"] .impact-tile .impact-sub,
+body[data-accent="dark"] .impact-section-title,
+body[data-accent="dark"] .impact-table th,
+body[data-accent="dark"] .impact-note { color: #94a3b8; }
+body[data-accent="dark"] .impact-table th,
+body[data-accent="dark"] .impact-table td { border-bottom-color: rgba(148, 163, 184, .18); color: #e2e8f0; }
+
+/* ===== Footer legal links (About, Contact, Privacy, Terms) ===== */
+.legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    margin-top: 8px;
+    font-size: .8rem;
+    font-weight: 700;
+}
+.legal-links a { color: #475569; text-decoration: none; }
+.legal-links a:hover { color: var(--tm-accent, #2563eb); text-decoration: underline; }
+body[data-accent="dark"] .legal-links a { color: #94a3b8; }
+@media print { .legal-links { display: none !important; } }

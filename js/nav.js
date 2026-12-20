@@ -10,6 +10,7 @@
     { href: "quiz.html", label: "Start Quiz", icon: "✏️", key: "quiz" },
     { href: "review.html", label: "Review", icon: "🔍", key: "review" },
     { href: "settings.html", label: "Settings", icon: "⚙️", key: "settings" },
+    { href: "help.html", label: "Help Center", icon: "❓", key: "help" },
     { href: "result.html", label: "Results", icon: "🏆", key: "result" },
     { href: "dashboard.html#liveEvents", label: "Live Events", icon: "⚡", key: "events" }
   ];
@@ -49,6 +50,7 @@
       quiz: "quiz",
       review: "review",
       settings: "settings",
+      help: "help",
       result: "result"
     };
     return known[name] || "";

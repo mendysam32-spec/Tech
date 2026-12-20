@@ -9,7 +9,9 @@ const TM_DEFAULT_PROFILE = {
     soundEnabled: false,
     profilePhoto: "",
     unlockedAvatars: ["avatar1"],
-    successfulQuizzes: 0
+    successfulQuizzes: 0,
+    tipsEnabled: true,
+    tutorialDone: false
 };
 
 const TM_AVATARS = [
@@ -450,14 +452,99 @@ const Storage = {
         return level;
     },
 
+    // Local/offline password hashing: PBKDF2-HMAC-SHA-256 with a random salt.
+    // Same stored format as the server so both sides stay easy to reason about.
+    passwordIterations: 100000,
+
+    bytesToBase64(bytes) {
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary);
+    },
+
+    base64ToBytes(value) {
+        const binary = atob(String(value || ""));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+    },
+
+    constantTimeEqual(a, b) {
+        const left = String(a == null ? "" : a);
+        const right = String(b == null ? "" : b);
+        if (left.length !== right.length) return false;
+        let diff = 0;
+        for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+        return diff === 0;
+    },
+
+    async derivePassword(password, salt, iterations) {
+        const keyMaterial = await crypto.subtle.importKey(
+            "raw",
+            new TextEncoder().encode(String(password == null ? "" : password)),
+            "PBKDF2",
+            false,
+            ["deriveBits"]
+        );
+        const bits = await crypto.subtle.deriveBits(
+            { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+            keyMaterial,
+            256
+        );
+        return new Uint8Array(bits);
+    },
+
+    async legacySha256(password) {
+        const encoded = new TextEncoder().encode(String(password == null ? "" : password));
+        const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+        return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join("");
+    },
+
     async hashPassword(password) {
         try {
-            const encoded = new TextEncoder().encode(String(password || ""));
-            const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
-            return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join("");
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const derived = await this.derivePassword(password, salt, this.passwordIterations);
+            return `pbkdf2_sha256$${this.passwordIterations}$${this.bytesToBase64(salt)}$${this.bytesToBase64(derived)}`;
         } catch (_) {
-            return String(password || "");
+            // Compatibility for very old WebViews without PBKDF2 support.
+            try { return await this.legacySha256(password); } catch (_) { return ""; }
         }
+    },
+
+    // Verifies a password against the current PBKDF2 format, a legacy SHA-256
+    // hash, or an old plain-text fallback. needsRehash tells callers to upgrade
+    // the stored value after a successful login.
+    async verifyPassword(password, stored) {
+        const value = String(stored == null ? "" : stored);
+        if (!value) return { ok: false, needsRehash: false };
+        if (value.startsWith("pbkdf2_sha256$")) {
+            try {
+                const parts = value.split("$");
+                if (parts.length !== 4) return { ok: false, needsRehash: false };
+                const iterations = Number(parts[1]);
+                if (!Number.isInteger(iterations) || iterations < 1000 || iterations > this.passwordIterations) {
+                    return { ok: false, needsRehash: false };
+                }
+                const salt = this.base64ToBytes(parts[2]);
+                if (!salt.length) return { ok: false, needsRehash: false };
+                const actual = this.bytesToBase64(await this.derivePassword(password, salt, iterations));
+                const ok = this.constantTimeEqual(actual, parts[3]);
+                return { ok, needsRehash: ok && iterations < this.passwordIterations };
+            } catch (_) {
+                return { ok: false, needsRehash: false };
+            }
+        }
+        if (/^[a-f0-9]{64}$/i.test(value)) {
+            try {
+                const ok = this.constantTimeEqual(await this.legacySha256(password), value.toLowerCase());
+                return { ok, needsRehash: ok };
+            } catch (_) {
+                return { ok: false, needsRehash: false };
+            }
+        }
+        // Old devices without Web Crypto stored the password as plain text.
+        const ok = this.constantTimeEqual(String(password == null ? "" : password), value);
+        return { ok, needsRehash: ok };
     },
 
     canUseUltimate(user) {

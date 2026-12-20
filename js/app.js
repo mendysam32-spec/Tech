@@ -335,18 +335,30 @@ document.addEventListener("DOMContentLoaded", () => {
             let users = Storage.getUsers();
             let existingUser = users.find(u => Storage.accountKey(u) === Storage.accountKey(username));
             if (existingUser && existingUser.password) {
-                const inputHash = await Storage.hashPassword(password);
-                if (existingUser.password !== inputHash) {
+                const check = await Storage.verifyPassword(password, existingUser.password);
+                if (!check.ok) {
                     msg.textContent = "Wrong password for this account.";
                     return;
                 }
+                if (check.needsRehash) {
+                    const newHash = await Storage.hashPassword(password);
+                    if (newHash) {
+                        existingUser.password = newHash;
+                        Storage.saveUsers(users);
+                    }
+                }
             }
             if (!existingUser) {
+                const passwordHash = await Storage.hashPassword(password);
+                if (!passwordHash) {
+                    msg.textContent = "This device cannot securely store passwords. Please update your browser or app.";
+                    return;
+                }
                 existingUser = {
                     username,
                     name: username,
                     class: "General",
-                    password: await Storage.hashPassword(password),
+                    password: passwordHash,
                     xp: 0,
                     level: 1,
                     bestScore: 0,

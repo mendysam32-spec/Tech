@@ -10,6 +10,7 @@ let paperYear = null;
 let isTopicMode = false;
 let isExamPrep = false;
 let isRetryWrong = false;
+let isTutorial = false;
 let examTopicPlan = [];
 let topicFilter = null;
 let passageFilter = null;
@@ -210,6 +211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     isTopicMode = urlParams.get("mode") === "topic";
     isExamPrep = urlParams.get("mode") === "exam_prep";
     isRetryWrong = urlParams.get("mode") === "retry_wrong";
+    isTutorial = urlParams.get("mode") === "tutorial";
     paperYear = urlParams.get("year");
     topicFilter = urlParams.get("topic");
     passageFilter = urlParams.get("passage");
@@ -217,6 +219,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     urlUnit = urlParams.get("unit");
     urlUnitGrade = urlParams.get("grade");
     const urlSubject = urlParams.get("subject");
+
+    // ---- WELCOME TOUR: 5-question practice round (never touches XP, coins or streaks) ----
+    if (isTutorial) {
+        selectedSubject = "Tutorial";
+        selectedQuestions = (window.TM_TUTORIAL_QUESTIONS || []).map(q => ({ ...q }));
+        userAnswers = new Array(selectedQuestions.length).fill(null);
+        timeLeft = 0;
+        updateTimerDisplay();
+        const banner = document.getElementById("tutorialBanner");
+        if (banner) {
+            banner.style.display = "block";
+            banner.innerHTML = `<strong>🎓 Welcome Tour practice round</strong><span>Answer these 5 quick questions to see how quizzes work. This round is just for practice — it does not change your XP, coins or streak.</span>`;
+        }
+        loadQuestion();
+        document.getElementById("nextBtn").onclick = nextQuestion;
+        document.getElementById("prevBtn").onclick = prevQuestion;
+        document.getElementById("submitBtn").onclick = submitQuiz;
+        const btn = document.getElementById("submitBtn");
+        if (btn) btn.textContent = "Submit Practice • See Results";
+        document.getElementById("quizPercent").textContent = "0% answered";
+        return;
+    }
 
     // Library past-paper / topic-practice mode: subject/year from URL takes priority
     if (urlSubject) {
@@ -742,7 +766,7 @@ function loadQuestion() {
         if (userAnswers[currentIndex] === index) button.classList.add("selected-option");
         button.onclick = () => {
             userAnswers[currentIndex] = index;
-            if ((quizUser.profile || {}).feedbackMode === "instant") {
+            if (isTutorial || (quizUser.profile || {}).feedbackMode === "instant") {
                 showInstantFeedback(q, index);
                 markAnsweredOptions(container, q, index);
                 updateQuizProgress();
@@ -751,7 +775,7 @@ function loadQuestion() {
         container.appendChild(button);
     });
 
-    if ((quizUser.profile || {}).feedbackMode === "instant" && userAnswers[currentIndex] !== null) {
+    if ((isTutorial || (quizUser.profile || {}).feedbackMode === "instant") && userAnswers[currentIndex] !== null) {
         showInstantFeedback(q, userAnswers[currentIndex]);
         markAnsweredOptions(container, q, userAnswers[currentIndex]);
     }
@@ -762,7 +786,8 @@ function loadQuestion() {
 function showInstantFeedback(question, answerIndex) {
     const feedback = document.getElementById("instantFeedback");
     const correct = answerIndex === question.correct;
-    feedback.textContent = correct ? "Correct. Nice hit." : `Not quite. Correct answer: ${question.options[question.correct]}`;
+    const base = correct ? "Correct. Nice hit." : `Not quite. Correct answer: ${question.options[question.correct]}`;
+    feedback.textContent = (isTutorial && question.explanation) ? `${base} — ${question.explanation}` : base;
     feedback.className = `quiz-feedback ${correct ? "good" : "needs-work"}`;
 }
 
@@ -784,7 +809,8 @@ function updateQuizProgress() {
     if (bar) { bar.style.width = percent + "%"; bar.textContent = `${currentIndex + 1}/${selectedQuestions.length}`; }
     if (label) label.textContent = `${answerPercent}% answered`;
     if (mood) {
-        if (isExamPrep) mood.textContent = `🎯 WAEC Exam Prep • ${selectedSubject} • ${answerPercent}% answered • Timed`;
+        if (isTutorial) mood.textContent = `🎓 Practice round • ${answerPercent}% answered`;
+        else if (isExamPrep) mood.textContent = `🎯 WAEC Exam Prep • ${selectedSubject} • ${answerPercent}% answered • Timed`;
         else if (isTopicMode && topicFilter) mood.textContent = activePassageTitles.length > 1
             ? `${topicFilter} • ${activePassageTitles.length} passages • ${answerPercent}% answered • Untimed`
             : activePassageTitle ? `${topicFilter} • ${activePassageTitle} • ${answerPercent}% answered • Untimed` : `${topicFilter} • ${answerPercent}% answered • Untimed`;
@@ -805,6 +831,7 @@ function startTimer() {
 function updateTimerDisplay() {
     const el = document.getElementById("timer");
     if (!el) return;
+    if (isTutorial) { el.textContent = "Practice"; return; }
     if (isPaperMode) { el.textContent = paperYear ? `Paper ${paperYear} • Untimed` : "Untimed • No limit"; return; }
     if (isTopicMode) { el.textContent = "Untimed"; return; }
     if (isExamPrep) {
@@ -842,6 +869,26 @@ async function submitQuiz() {
         };
     });
     const percentage = Math.round((correctCount / selectedQuestions.length) * 100);
+
+    // Welcome Tour practice round: show Review flow, never award or change progress.
+    if (isTutorial) {
+        localStorage.removeItem("tm_lastPaper");
+        localStorage.removeItem("tm_lastTopicResults");
+        localStorage.setItem("tm_review", JSON.stringify({
+            questions: selectedQuestions.map(q => ({ ...q, topic: topicForQuestion(q) })),
+            userAnswers,
+            meta: {
+                mode: "tutorial",
+                subject: "Tutorial",
+                score: percentage,
+                at: Date.now()
+            }
+        }));
+        localStorage.setItem("tm_lastScore", percentage);
+        window.location.href = "result.html?tutorial=1";
+        return;
+    }
+
     // tag paper result so result.html can show "Past Paper" badge + history
     if (isPaperMode) {
         localStorage.setItem("tm_lastPaper", JSON.stringify({ subject: selectedSubject, year: paperYear, total: selectedQuestions.length, mode: "paper", score: percentage }));

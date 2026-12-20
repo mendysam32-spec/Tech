@@ -71,6 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const meta = data.meta || {};
+    const isTutorial = meta.mode === "tutorial";
     const userAnswers = Array.isArray(data.userAnswers) ? data.userAnswers : [];
     const retakeUrl = buildRetakeUrl(meta);
     const retakeLabel = buildRetakeLabel(meta);
@@ -79,10 +80,20 @@ document.addEventListener("DOMContentLoaded", () => {
     if (bottomRetake) {
         bottomRetake.href = retakeUrl;
         bottomRetake.textContent = retakeLabel;
-        bottomRetake.style.display = "inline-block";
+        bottomRetake.style.display = isTutorial ? "none" : "inline-block";
     }
+    const tourResumeBtn = document.getElementById("continueTourBtn");
+    if (tourResumeBtn) tourResumeBtn.style.display = isTutorial ? "inline-block" : "none";
 
-    let html = `
+    let html = isTutorial
+        ? `
+        <div class="glass-card p-4 mb-4 text-center tut-review-head">
+            <span class="tut-kicker">🎓 Welcome Tour • Review</span>
+            <h5 class="fw-bold mb-2">This is how Review works</h5>
+            <p class="mb-0 text-muted">Every question below shows the correct answer in <strong class="text-success">green</strong>, your answer in <strong class="text-danger">red</strong> when it was wrong, and an explanation so you learn from every attempt. You scored ${esc(meta.score)}% on the practice round.</p>
+        </div>
+    `
+        : `
         <div class="glass-card p-4 mb-4 text-center">
             <h5 class="fw-bold mb-2">${meta.score != null ? `You scored ${esc(meta.score)}% on this attempt` : "Review every answer below"}</h5>
             <p class="mb-0 text-muted">Read the explanations below — use the single Try Again button at the bottom for another round.</p>
@@ -171,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
         const btn = document.getElementById("retakeBtn");
         if (btn) btn.style.display = "none";
-        ["chapterReturnBtn", "nextChapterBtn"].forEach(id => {
+        ["chapterReturnBtn", "nextChapterBtn", "continueTourBtn"].forEach(id => {
             const b = document.getElementById(id);
             if (b) b.style.display = "none";
         });

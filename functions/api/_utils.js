@@ -3,7 +3,9 @@ const DEFAULT_PROFILE = {
   timerMode: "standard", feedbackMode: "end", dailyGoal: 1, soundEnabled: false,
   profilePhoto: "",
   unlockedAvatars: ["avatar1"],
-  successfulQuizzes: 0
+  successfulQuizzes: 0,
+  tipsEnabled: true,
+  tutorialDone: false
 };
 
 // Coin economy is server-owned. Keep these values in sync with js/storage.js.
@@ -64,7 +66,93 @@ export function json(data, status = 200, request) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 export function parseJson(value, fallback) { if (!value) return fallback; try { return JSON.parse(value); } catch (_) { return fallback; } }
-export async function hashPassword(password) { const encoded = new TextEncoder().encode(password); const hashBuffer = await crypto.subtle.digest("SHA-256", encoded); return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+// Password hashing: PBKDF2-HMAC-SHA-256 with a random per-password salt.
+// Cloudflare Workers rejects PBKDF2 above 100,000 iterations, so that is the
+// current maximum. The stored format is:
+//   pbkdf2_sha256$<iterations>$<base64 salt>$<base64 derived key>
+// Legacy unsalted SHA-256 hashes (64 hex chars) still verify once and are
+// upgraded by the login endpoints after a successful sign-in.
+export const PASSWORD_HASH_SCHEME = "pbkdf2_sha256";
+export const PASSWORD_HASH_ITERATIONS = 100000;
+export const PASSWORD_HASH_MAX_ITERATIONS = 100000;
+const PASSWORD_SALT_BYTES = 16;
+const PASSWORD_KEY_BITS = 256;
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+function base64ToBytes(value) {
+  const binary = atob(String(value || ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+export function constantTimeEqual(a, b) {
+  const left = String(a == null ? "" : a);
+  const right = String(b == null ? "" : b);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+async function derivePbkdf2(password, salt, iterations) {
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(String(password == null ? "" : password)),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    keyMaterial,
+    PASSWORD_KEY_BITS
+  );
+  return new Uint8Array(bits);
+}
+async function legacySha256(password) {
+  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(password == null ? "" : password)));
+  return [...new Uint8Array(hashBuffer)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+export async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(PASSWORD_SALT_BYTES));
+  const derived = await derivePbkdf2(password, salt, PASSWORD_HASH_ITERATIONS);
+  return `${PASSWORD_HASH_SCHEME}$${PASSWORD_HASH_ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(derived)}`;
+}
+// Returns { ok, needsRehash }. `needsRehash` is true when a legacy hash or an
+// older iteration count verified correctly, so the caller can upgrade it.
+export async function verifyPassword(password, stored) {
+  const value = String(stored == null ? "" : stored);
+  if (!value) return { ok: false, needsRehash: false };
+  if (value.startsWith(PASSWORD_HASH_SCHEME + "$")) {
+    try {
+      const parts = value.split("$");
+      if (parts.length !== 4) return { ok: false, needsRehash: false };
+      const iterations = Number(parts[1]);
+      if (!Number.isInteger(iterations) || iterations < 1000 || iterations > PASSWORD_HASH_MAX_ITERATIONS) {
+        return { ok: false, needsRehash: false };
+      }
+      const salt = base64ToBytes(parts[2]);
+      if (!salt.length) return { ok: false, needsRehash: false };
+      const actual = bytesToBase64(await derivePbkdf2(password, salt, iterations));
+      const ok = constantTimeEqual(actual, parts[3]);
+      return { ok, needsRehash: ok && iterations < PASSWORD_HASH_ITERATIONS };
+    } catch (_) {
+      return { ok: false, needsRehash: false };
+    }
+  }
+  if (/^[a-f0-9]{64}$/i.test(value)) {
+    try {
+      const ok = constantTimeEqual(await legacySha256(password), value.toLowerCase());
+      return { ok, needsRehash: ok };
+    } catch (_) {
+      return { ok: false, needsRehash: false };
+    }
+  }
+  return { ok: false, needsRehash: false };
+}
 export function usernameFrom(value) { return String(value || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 50); }
 // Plain-text display values only (names, nicknames, titles). Prevents stored
 // HTML/script payloads from ever reaching a renderer.

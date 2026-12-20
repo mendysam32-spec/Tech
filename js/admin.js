@@ -35,6 +35,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("accessStudent").addEventListener("change", renderAccessForSelectedStudent);
     document.getElementById("accessAllowAll").addEventListener("change", handleAccessAllowAllToggle);
     document.getElementById("saveAccess").addEventListener("click", saveStudentAccess);
+    const impactCsvBtn = document.getElementById("downloadImpactCsv");
+    if (impactCsvBtn) impactCsvBtn.addEventListener("click", downloadImpactCsv);
+    const impactCopyBtn = document.getElementById("copyImpactSummary");
+    if (impactCopyBtn) impactCopyBtn.addEventListener("click", copyImpactSummary);
     await renderAdminState();
 });
 
@@ -66,6 +70,7 @@ async function loadAdminData() {
     renderEvents();
     renderAssignments();
     renderAccessOptions();
+    renderImpact();
 }
 
 async function loadConfig() {
@@ -463,3 +468,316 @@ function renderAssignments() {
         list.appendChild(item);
     });
 }
+
+/* ============================================================
+   PILOT IMPACT SNAPSHOT
+   Aggregate, anonymous totals from student records for grant
+   applications, school reports and funder updates. No names or
+   usernames are exported.
+   ============================================================ */
+const IMPACT_MASTERY_THRESHOLD = 60;
+
+function impactPct(correct, total) {
+    return total > 0 ? Math.round((correct / total) * 100) : 0;
+}
+
+function impactDayDiff(value, now = new Date()) {
+    const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const then = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((today - then) / 86400000);
+}
+
+function topicEntriesForUser(user) {
+    const stats = user && user.topicStats;
+    const entries = [];
+    if (!stats || typeof stats !== "object") return entries;
+    const values = Object.values(stats);
+    const perSubject = values.some(v => v && typeof v === "object" && !("correct" in v || "total" in v));
+    const pushCell = (subject, topic, cell) => {
+        const correct = Number(cell && cell.correct || 0);
+        const total = Number(cell && cell.total || 0);
+        if (total > 0) entries.push({ subject: String(subject || "General"), topic: String(topic || "General"), correct, total });
+    };
+    if (perSubject) {
+        Object.keys(stats).forEach(subject => {
+            const topics = stats[subject] || {};
+            Object.keys(topics).forEach(topic => pushCell(subject, topic, topics[topic]));
+        });
+    } else {
+        Object.keys(stats).forEach(topic => pushCell("Technical Drawing", topic, stats[topic]));
+    }
+    return entries;
+}
+
+function buildImpactModel(students, now = new Date()) {
+    const list = (Array.isArray(students) ? students : []).map(student => {
+        try { return Storage.normalizeUser(student); } catch (_) { return student || {}; }
+    });
+    const active = list.filter(u => Number(u.totalQuizzes || 0) > 0);
+    const onboarded = list.filter(u => u.profile && u.profile.tutorialDone);
+    const sum = (items, getter) => items.reduce((total, item) => total + Number(getter(item) || 0), 0);
+    const totalQuizzes = sum(list, u => u.totalQuizzes);
+    const totalXp = sum(list, u => u.xp);
+    const totalCoins = sum(list, u => u.coins);
+    const avgBestScore = active.length ? Math.round(sum(active, u => u.bestScore) / active.length) : 0;
+    const avgQuizzesPerActive = active.length ? Math.round((totalQuizzes / active.length) * 10) / 10 : 0;
+    const streaks = list.map(u => Number(u.streak || 0));
+    const activeInLast = (days) => list.filter(u => {
+        const diff = impactDayDiff(u.lastPlayedDate, now);
+        return diff !== null && diff >= 0 && diff < days;
+    }).length;
+
+    const subjects = new Map();
+    const topics = new Map();
+    let answers = 0;
+    let correct = 0;
+    list.forEach(user => {
+        const seenSubjects = new Set();
+        const seenTopics = new Set();
+        topicEntriesForUser(user).forEach(entry => {
+            answers += entry.total;
+            correct += entry.correct;
+            let subject = subjects.get(entry.subject);
+            if (!subject) { subject = { subject: entry.subject, students: 0, correct: 0, total: 0 }; subjects.set(entry.subject, subject); }
+            if (!seenSubjects.has(entry.subject)) { subject.students += 1; seenSubjects.add(entry.subject); }
+            subject.correct += entry.correct;
+            subject.total += entry.total;
+
+            const topicKey = `${entry.subject}::${entry.topic}`;
+            let topic = topics.get(topicKey);
+            if (!topic) { topic = { subject: entry.subject, topic: entry.topic, students: 0, correct: 0, total: 0 }; topics.set(topicKey, topic); }
+            if (!seenTopics.has(topicKey)) { topic.students += 1; seenTopics.add(topicKey); }
+            topic.correct += entry.correct;
+            topic.total += entry.total;
+        });
+    });
+
+    const subjectRows = [...subjects.values()]
+        .map(row => ({ ...row, accuracy: impactPct(row.correct, row.total) }))
+        .sort((a, b) => b.total - a.total || a.subject.localeCompare(b.subject));
+    const topicRows = [...topics.values()]
+        .map(row => {
+            const accuracy = impactPct(row.correct, row.total);
+            return {
+                ...row,
+                accuracy,
+                status: accuracy >= IMPACT_MASTERY_THRESHOLD ? "strong" : (accuracy >= 45 ? "developing" : "needs support")
+            };
+        })
+        .sort((a, b) => b.total - a.total || a.topic.localeCompare(b.topic));
+
+    return {
+        generatedAt: now,
+        dateKey: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+        totalStudents: list.length,
+        activeStudents: active.length,
+        onboardedStudents: onboarded.length,
+        startedPct: list.length ? Math.round((active.length / list.length) * 100) : 0,
+        quizzes: totalQuizzes,
+        answers,
+        correct,
+        accuracy: impactPct(correct, answers),
+        totalXp,
+        totalCoins,
+        avgBestScore,
+        avgQuizzesPerActive,
+        withStreak: streaks.filter(value => value > 0).length,
+        longestStreak: streaks.length ? Math.max(...streaks) : 0,
+        active7: activeInLast(7),
+        active30: activeInLast(30),
+        subjects: subjectRows,
+        topics: topicRows,
+        strongTopics: topicRows.filter(row => row.status === "strong").length,
+        supportTopics: topicRows.filter(row => row.status === "needs support").sort((a, b) => a.accuracy - b.accuracy || b.total - a.total).slice(0, 6)
+    };
+}
+
+function buildImpactSummary(model) {
+    const m = model;
+    const lines = [
+        `Tech Monster — Pilot Impact Snapshot (${m.dateKey})`,
+        "Operator: S&P Group, The Gambia",
+        "",
+        `Students on record: ${m.totalStudents}`,
+        `Active students (completed at least 1 quiz): ${m.activeStudents} (${m.startedPct}%)`,
+        `Students who completed the welcome tour: ${m.onboardedStudents}`,
+        `Quizzes completed: ${m.quizzes}`,
+        `Questions answered (quiz topic data): ${m.answers} (accuracy ${m.accuracy}%)`,
+        `Average best score (active students): ${m.avgBestScore}%`,
+        `Average quizzes per active student: ${m.avgQuizzesPerActive}`,
+        `Students with an active streak: ${m.withStreak} (longest current streak: ${m.longestStreak} day${m.longestStreak === 1 ? "" : "s"})`,
+        `Active in the last 7 days: ${m.active7}`,
+        `Active in the last 30 days: ${m.active30}`,
+        `Topics practised: ${m.topics.length} (${m.strongTopics} at ${IMPACT_MASTERY_THRESHOLD}%+ accuracy)`,
+        `XP earned in total: ${m.totalXp}`,
+        `Coins earned in total: ${m.totalCoins}`
+    ];
+    if (m.subjects.length) {
+        lines.push("", "By subject:");
+        m.subjects.forEach(s => lines.push(`- ${s.subject}: ${s.students} student${s.students === 1 ? "" : "s"}, ${s.total} answers, ${s.accuracy}% accuracy`));
+    }
+    if (m.supportTopics.length) {
+        lines.push("", "Topics needing support:");
+        m.supportTopics.forEach(t => lines.push(`- ${t.subject} — ${t.topic}: ${t.accuracy}% (${t.total} answers)`));
+    }
+    return lines.join("\n");
+}
+
+function csvCell(value) {
+    let text = String(value == null ? "" : value);
+    // Keep exported cells safe when opened in Excel / Sheets.
+    if (/^[=+\-@]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function buildImpactCsv(model) {
+    const m = model;
+    const rows = [
+        ["section", "field", "value"],
+        ["summary", "generated_at", m.dateKey],
+        ["summary", "students_total", m.totalStudents],
+        ["summary", "students_active", m.activeStudents],
+        ["summary", "students_onboarded", m.onboardedStudents],
+        ["summary", "quizzes_completed", m.quizzes],
+        ["summary", "questions_answered", m.answers],
+        ["summary", "accuracy_pct", m.accuracy],
+        ["summary", "avg_best_score_pct", m.avgBestScore],
+        ["summary", "avg_quizzes_per_active_student", m.avgQuizzesPerActive],
+        ["summary", "students_with_streak", m.withStreak],
+        ["summary", "longest_current_streak_days", m.longestStreak],
+        ["summary", "active_last_7_days", m.active7],
+        ["summary", "active_last_30_days", m.active30],
+        ["summary", "topics_practised", m.topics.length],
+        ["summary", "topics_strong", m.strongTopics],
+        ["summary", "total_xp", m.totalXp],
+        ["summary", "total_coins", m.totalCoins],
+        [],
+        ["subject", "students", "questions_answered", "accuracy_pct"],
+        ...m.subjects.map(s => [s.subject, s.students, s.total, s.accuracy]),
+        [],
+        ["subject", "topic", "students", "questions_answered", "accuracy_pct", "status"],
+        ...m.topics.map(t => [t.subject, t.topic, t.students, t.total, t.accuracy, t.status])
+    ];
+    return rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+}
+
+function renderImpact() {
+    const body = document.getElementById("impactBody");
+    if (!body) return;
+    const model = buildImpactModel(studentsCache);
+    body.dataset.students = String(model.totalStudents);
+    if (!model.totalStudents) {
+        body.innerHTML = `<p class="empty-state mb-0">No student records yet. Once students sign in and complete quizzes, their totals will appear here for grant applications and school reports.</p>`;
+        return;
+    }
+    const tile = (value, label, sub = "") => `
+        <div class="impact-tile">
+            <div class="impact-value">${esc(value)}</div>
+            <div class="impact-label">${esc(label)}</div>
+            ${sub ? `<div class="impact-sub">${esc(sub)}</div>` : ""}
+        </div>`;
+    const statusClass = status => status === "strong" ? "strong" : (status === "developing" ? "developing" : "support");
+
+    const subjectTable = model.subjects.length
+        ? `<div class="impact-table-wrap"><table class="impact-table" id="impactSubjectTable">
+                <thead><tr><th>Subject</th><th class="num">Students</th><th class="num">Answers</th><th class="num">Accuracy</th></tr></thead>
+                <tbody>${model.subjects.map(s => `<tr><td>${esc(s.subject)}</td><td class="num">${s.students}</td><td class="num">${s.total}</td><td class="num">${s.accuracy}%</td></tr>`).join("")}</tbody>
+            </table></div>`
+        : `<p class="small text-muted mb-0">Subject-level topic data will appear after students complete standard quizzes.</p>`;
+
+    const supportList = model.supportTopics.length
+        ? `<div class="impact-table-wrap"><table class="impact-table" id="impactSupportTable">
+                <thead><tr><th>Subject</th><th>Topic</th><th class="num">Answers</th><th class="num">Accuracy</th><th>Status</th></tr></thead>
+                <tbody>${model.supportTopics.map(t => `<tr><td>${esc(t.subject)}</td><td>${esc(t.topic)}</td><td class="num">${t.total}</td><td class="num">${t.accuracy}%</td><td><span class="impact-pill ${statusClass(t.status)}">${esc(t.status)}</span></td></tr>`).join("")}</tbody>
+            </table></div>`
+        : `<p class="small text-muted mb-0">No topics below 50% accuracy yet.</p>`;
+
+    body.innerHTML = `
+        <div class="impact-grid">
+            ${tile(model.totalStudents, "Students on record", `${model.onboardedStudents} finished the welcome tour`)}
+            ${tile(model.activeStudents, "Active students", `${model.startedPct}% completed at least 1 quiz`)}
+            ${tile(model.quizzes, "Quizzes completed", `${model.avgQuizzesPerActive} per active student`)}
+            ${tile(`${model.accuracy}%`, "Answer accuracy", `${model.answers} answers recorded`)}
+            ${tile(`${model.avgBestScore}%`, "Average best score", "Active students")}
+            ${tile(model.withStreak, "Students on a streak", `Longest: ${model.longestStreak} day${model.longestStreak === 1 ? "" : "s"}`)}
+            ${tile(model.active7, "Active in last 7 days", `${model.active30} in last 30 days`)}
+            ${tile(model.strongTopics, `Topics at ${IMPACT_MASTERY_THRESHOLD}%+`, `${model.topics.length} topics practised`)}
+        </div>
+        <div class="impact-section-title">By subject</div>
+        ${subjectTable}
+        <div class="impact-section-title">Topics needing support</div>
+        ${supportList}
+        <p class="impact-note mb-0">Lifetime totals from synced student records — no names or usernames included. Questions answered and accuracy come from normal quiz topic results (past papers and the welcome tour practice round are not counted).</p>
+    `;
+}
+
+function downloadImpactCsv() {
+    const message = document.getElementById("impactMessage");
+    const model = buildImpactModel(studentsCache);
+    if (!model.totalStudents) {
+        if (message) { message.className = "small mt-2 text-muted"; message.textContent = "No student records to export yet."; }
+        return;
+    }
+    const csv = buildImpactCsv(model);
+    const filename = `tech-monster-impact-${model.dateKey}.csv`;
+    try {
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        // Keep the link in the DOM briefly: some Electron/WebView builds cancel
+        // a download if the anchor is removed in the same tick as the click.
+        setTimeout(() => link.remove(), 500);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        if (message) { message.className = "small mt-2 text-success"; message.textContent = `CSV ready: ${filename} (anonymous aggregate totals only).`; }
+    } catch (_) {
+        if (message) { message.className = "small mt-2 text-danger"; message.textContent = "Could not create the CSV on this device."; }
+    }
+}
+
+async function copyImpactSummary() {
+    const message = document.getElementById("impactMessage");
+    const model = buildImpactModel(studentsCache);
+    if (!model.totalStudents) {
+        if (message) { message.className = "small mt-2 text-muted"; message.textContent = "No student records to summarise yet."; }
+        return;
+    }
+    const text = buildImpactSummary(model);
+    let copied = false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        }
+    } catch (_) {}
+    if (!copied) {
+        try {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.setAttribute("readonly", "");
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            copied = document.execCommand("copy");
+            area.remove();
+        } catch (_) {}
+    }
+    if (message) {
+        message.className = `small mt-2 ${copied ? "text-success" : "text-danger"}`;
+        message.textContent = copied
+            ? "Grant summary copied — paste it into your application or report."
+            : "Could not copy automatically. Use Download CSV instead.";
+    }
+}
+
+window.TMImpact = {
+    buildModel: buildImpactModel,
+    buildSummary: buildImpactSummary,
+    buildCsv: buildImpactCsv
+};

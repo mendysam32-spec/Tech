@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v15";
+const CACHE_VERSION = "v19";
 const CACHE_NAME = `tech-monster-shell-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `tech-monster-data-${CACHE_VERSION}`;
 const API_PREFIX = "/api/";
@@ -17,6 +17,12 @@ const SHELL_URLS = [
   "./settings.html",
   "./admin.html",
   "./offline.html",
+  "./help.html",
+  "./about.html",
+  "./contact.html",
+  "./privacy.html",
+  "./terms.html",
+  "./safeguarding.html",
   "./manifest.json",
   "./dashboard",
   "./challenges",
@@ -27,9 +33,17 @@ const SHELL_URLS = [
   "./settings",
   "./admin",
   "./notes",
+  "./help",
+  "./about",
+  "./contact",
+  "./privacy",
+  "./terms",
+  "./safeguarding",
   "./css/bootstrap.min.css",
   "./css/theme.css",
   "./css/levelup.css",
+  "./css/onboarding.css",
+  "./css/legal.css",
   "./js/bootstrap.bundle.min.js",
   "./js/admin.js",
   "./js/api.js",
@@ -48,6 +62,7 @@ const SHELL_URLS = [
   "./js/nav.js",
   "./js/notes.js",
   "./js/note-images.js",
+  "./js/onboarding.js",
   "./js/result.js",
   "./js/review.js",
   "./js/settings.js",
@@ -106,7 +121,8 @@ const SHELL_URLS = [
   "./data/ses-g9-b.qs.js",
   "./data/ses-g9-c.qs.js",
   "./data/ses-g9-d1.qs.js",
-  "./data/ses-g9-d2.qs.js"
+  "./data/ses-g9-d2.qs.js",
+  "./data/tutorial-questions.js"
 ];
 
 function normalizeUrl(url) {

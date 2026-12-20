@@ -34,6 +34,14 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (score >= 40) reaction = "You are warming up. The review page is your upgrade path.";
 
     document.getElementById("reactionText").textContent = reaction;
+
+    // Welcome Tour practice round: show a friendly practice summary that leads
+    // into the Review screen, without changing XP, badges or challenges.
+    if (isTutorialResult()) {
+        applyTutorialResult();
+        return;
+    }
+
     if (score >= 95) celebrateAvatar(score);
     // paper badge if last was a past-paper attempt
     try {
@@ -66,6 +74,45 @@ document.addEventListener("DOMContentLoaded", () => {
     renderReturnToChapter();
     setupMomentumButtons();
 });
+
+function isTutorialResult() {
+    try {
+        const review = JSON.parse(localStorage.getItem("tm_review") || "null");
+        return Boolean(review && review.meta && review.meta.mode === "tutorial");
+    } catch (_) {
+        return false;
+    }
+}
+
+function applyTutorialResult() {
+    const reactionEl = document.getElementById("reactionText");
+    if (reactionEl) reactionEl.textContent = "Practice round complete! Now see how Review explains every answer.";
+    const badge = document.createElement("div");
+    badge.className = "topic-pill tut-result-pill d-inline-block mb-2";
+    badge.textContent = "🎓 Welcome Tour practice round • No XP, coins or streak changes";
+    if (reactionEl) reactionEl.after(badge);
+    const xpEl = document.getElementById("xpEarned");
+    if (xpEl) xpEl.textContent = "0 (practice round)";
+    const focusEl = document.getElementById("resultFocus");
+    if (focusEl) focusEl.textContent = "";
+    const badgesEl = document.getElementById("resultBadges");
+    if (badgesEl) badgesEl.style.display = "none";
+    const challengesEl = document.getElementById("resultChallenges");
+    if (challengesEl) challengesEl.style.display = "none";
+    const reviewBtn = document.getElementById("reviewAnswersBtn");
+    if (reviewBtn) {
+        reviewBtn.href = "review.html?tutorial=1";
+        reviewBtn.textContent = "See how Review works →";
+    }
+    const playAgain = document.getElementById("playAgainBtn");
+    if (playAgain) playAgain.style.display = "none";
+    const retryWrong = document.getElementById("retryWrongBtn");
+    if (retryWrong) retryWrong.style.display = "none";
+    const nextPaper = document.getElementById("nextPaperBtn");
+    if (nextPaper) nextPaper.style.display = "none";
+    const tourBtn = document.getElementById("continueTourBtn");
+    if (tourBtn) tourBtn.style.display = "inline-block";
+}
 
 function renderChallengeRewards(reward) {
     const box = document.getElementById("resultChallenges");

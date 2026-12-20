@@ -29,6 +29,40 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("photoHint").textContent = "Photo removed from your avatar choices. Save your account to finish.";
     });
     document.getElementById("settingsForm").addEventListener("submit", saveSettings);
+
+    const tipsToggle = document.getElementById("tipsEnabled");
+    if (tipsToggle) {
+        tipsToggle.addEventListener("change", async () => {
+            const enabled = tipsToggle.checked;
+            const msg = document.getElementById("tipsMessage");
+            if (msg) {
+                msg.className = "small mt-2 text-muted";
+                msg.textContent = "Saving...";
+            }
+            const user = Storage.getCurrentUser() || settingsUser;
+            const profile = { ...(user.profile || {}), tipsEnabled: enabled };
+            try {
+                const data = await API.saveProfile(profile);
+                Storage.adoptServerUser(data.user);
+                settingsUser = Storage.getCurrentUser() || settingsUser;
+                if (msg) {
+                    msg.className = "small mt-2 text-success";
+                    msg.textContent = enabled
+                        ? "Tips enabled. New accounts will see the welcome tour and dashboard tips."
+                        : "Tips turned off. The welcome tour will not start automatically.";
+                }
+            } catch (_) {
+                Storage.applyProfile({ tipsEnabled: enabled });
+                settingsUser = Storage.getCurrentUser() || settingsUser;
+                if (msg) {
+                    msg.className = "small mt-2 text-success";
+                    msg.textContent = enabled
+                        ? "Tips enabled (saved on this device)."
+                        : "Tips turned off (saved on this device).";
+                }
+            }
+        });
+    }
 });
 
 function hydrateForm(user) {
@@ -40,6 +74,8 @@ function hydrateForm(user) {
     document.getElementById("feedbackMode").value = profile.feedbackMode;
     document.getElementById("dailyGoal").value = String(profile.dailyGoal);
     document.getElementById("soundEnabled").checked = Boolean(profile.soundEnabled);
+    const tipsToggle = document.getElementById("tipsEnabled");
+    if (tipsToggle) tipsToggle.checked = profile.tipsEnabled !== false;
     document.body.dataset.accent = selectedAccent;
 
     const ultimate = Storage.canUseUltimate(user);
@@ -241,7 +277,9 @@ async function saveSettings(event) {
         soundEnabled: document.getElementById("soundEnabled").checked,
         profilePhoto: selectedPhoto,
         unlockedAvatars: settingsUser.profile?.unlockedAvatars || ["avatar1"],
-        successfulQuizzes: Number(settingsUser.profile?.successfulQuizzes || 0)
+        successfulQuizzes: Number(settingsUser.profile?.successfulQuizzes || 0),
+        tipsEnabled: document.getElementById("tipsEnabled") ? document.getElementById("tipsEnabled").checked : (settingsUser.profile?.tipsEnabled !== false),
+        tutorialDone: Boolean(settingsUser.profile?.tutorialDone)
     };
 
     msg.textContent = "Saving your account...";

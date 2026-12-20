@@ -55,6 +55,12 @@ export async function onRequestPost({ request, env }) {
       feedbackMode: allowedFeedback.has(profile?.feedbackMode) ? profile.feedbackMode : (existing.feedbackMode || "end"),
       dailyGoal: [1, 2, 3].includes(Number(profile?.dailyGoal)) ? Number(profile.dailyGoal) : Number(existing.dailyGoal || 1),
       soundEnabled: Boolean(profile?.soundEnabled),
+      tipsEnabled: profile && Object.prototype.hasOwnProperty.call(profile, "tipsEnabled")
+        ? Boolean(profile.tipsEnabled)
+        : existing.tipsEnabled !== false,
+      tutorialDone: profile && Object.prototype.hasOwnProperty.call(profile, "tutorialDone")
+        ? Boolean(profile.tutorialDone)
+        : Boolean(existing.tutorialDone),
       profilePhoto: nextPhoto
     };
 

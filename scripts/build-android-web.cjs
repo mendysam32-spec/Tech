@@ -16,7 +16,13 @@ const HTML_FILES = [
     "result.html",
     "review.html",
     "settings.html",
-    "offline.html"
+    "offline.html",
+    "help.html",
+    "about.html",
+    "contact.html",
+    "privacy.html",
+    "terms.html",
+    "safeguarding.html"
 ];
 
 const ROOT_FILES = ["manifest.json", "version.json", "sw.js"];

@@ -344,12 +344,24 @@ const API = {
         const password = String(body.password || "");
         const studentClass = String(body.studentClass || "").trim();
         const key = Storage.accountKey(name);
-        const passwordHash = await Storage.hashPassword(password);
+        // Local login failures throw like the network path so the login form
+        // shows the real reason instead of treating an error object as a user.
+        const fail = (message, status = 401) => { const err = new Error(message); err.status = status; throw err; };
 
         const existing = users.find(u => Storage.accountKey(u) === key);
         if (existing) {
-            if (existing.password && existing.password !== passwordHash) {
-                return { error: "Wrong password for this account." };
+            if (existing.password) {
+                const check = await Storage.verifyPassword(password, existing.password);
+                if (!check.ok) {
+                    fail("Wrong password for this account.");
+                }
+                if (check.needsRehash) {
+                    const newHash = await Storage.hashPassword(password);
+                    if (newHash) {
+                        existing.password = newHash;
+                        Storage.saveUsers(users);
+                    }
+                }
             }
             Storage.setCurrentUser(existing);
             const token = "tm_" + Date.now() + "_" + Math.random().toString(36).slice(2);
@@ -358,6 +370,10 @@ const API = {
         }
 
         // New local account (only when the username does not exist yet).
+        const passwordHash = await Storage.hashPassword(password);
+        if (!passwordHash) {
+            fail("This device cannot securely store passwords. Please update your browser or app.", 400);
+        }
         const user = {
             name,
             username: name,

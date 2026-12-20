@@ -23,6 +23,23 @@
             <button id="adminLogout" class="secondary-btn">Logout</button>
         </div>
         <div class="row g-4">
+            <div class="col-lg-12">
+                <div class="glass-card p-4 impact-card" id="impactCard">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                        <div>
+                            <h4 class="mb-1">Pilot Impact Snapshot</h4>
+                            <p class="small text-muted mb-0">Lifetime totals from synced student records — use these numbers in grant applications, funder reports and school meetings. No names or usernames are included in the export.</p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="glass-btn" id="downloadImpactCsv">Download CSV</button>
+                            <button type="button" class="secondary-btn" id="copyImpactSummary">Copy grant summary</button>
+                        </div>
+                    </div>
+                    <div id="impactBody"></div>
+                    <div id="impactMessage" class="small mt-2" role="status" aria-live="polite"></div>
+                </div>
+            </div>
+
             <div class="col-lg-4 admin-only"><div class="glass-card p-4 h-100"><h4>App Behavior</h4><form id="appConfigForm"><label class="form-label">App Name</label><input id="configAppName" class="form-control mb-3"><label class="form-label">Certificate Title</label><input id="configCertificateTitle" class="form-control mb-3"><label class="form-label">Passing Score</label><input id="configPassingScore" type="number" min="1" max="100" class="form-control mb-3"><label class="form-label">Announcement</label><textarea id="configAnnouncement" class="form-control mb-3" rows="3"></textarea><button class="glass-btn" type="submit">Save Behavior</button></form></div></div>
 
             <div class="col-lg-4 admin-only"><div class="glass-card p-4 h-100"><h4>Subjects</h4><form id="subjectForm" class="d-flex gap-2 mb-3"><input id="subjectName" class="form-control" placeholder="New subject" required><button class="glass-btn" type="submit">Add</button></form><div id="subjectList"></div></div></div>
@@ -44,7 +61,7 @@
     </section>
 </div>
 <div id="updateNotifier" class="d-none"></div>
-<footer class="brand-footer signature-footer"><span class="signature-mark">S&amp;P Group</span><span class="signature-line">Created by S&amp;P Groups • Tech Monster Signature</span> <span id="appVersion" class="text-muted ms-2"></span></footer>
+<footer class="brand-footer signature-footer"><span class="signature-mark">S&amp;P Group</span><span class="signature-line">Created by S&amp;P Groups • Tech Monster Signature</span> <span id="appVersion" class="text-muted ms-2"></span><nav class="legal-links" aria-label="Information pages"><a href="help.html">Help Center</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="safeguarding.html">Safeguarding</a></nav></footer>
 <script src="js/bootstrap.bundle.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/subjects.js"></script>

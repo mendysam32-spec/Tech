@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Contact | Tech Monster</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="description" content="Contact the Tech Monster team (S&P Group) — support questions, content corrections, privacy and account deletion requests, school partnerships and security reports.">
+    <link rel="stylesheet" href="css/bootstrap.min.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/legal.css">
+</head>
+<body>
+<nav class="navbar navbar-dark shadow-sm">
+    <div class="container">
+        <a class="app-logo" href="index.html" style="text-decoration:none">Tech Monster</a>
+        <a class="secondary-btn" href="index.html" style="padding:6px 16px;font-size:.85rem">Open app</a>
+    </div>
+</nav>
+
+<main class="legal-wrap">
+    <article class="glass-card legal-card">
+        <span class="legal-kicker">Get in touch</span>
+        <h1 class="legal-title">Contact us</h1>
+        <p class="legal-meta">Tech Monster &middot; S&amp;P Group &middot; The Gambia</p>
+
+        <p>Have a question, found a mistake in a question or note, or want to work with us? We would love to hear from you.</p>
+
+        <div class="legal-note">
+            <strong>Email us directly:</strong> <a href="mailto:mendysam32@gmail.com">mendysam32@gmail.com</a><br>
+            This is the fastest way to reach the Tech Monster team. We aim to reply within a few days.
+        </div>
+
+        <h2>Send us a message</h2>
+        <p>The form below prepares an email in your own email app (for example Gmail or Outlook) addressed to us. Your message is <strong>not</strong> sent until you press send in your email app. No information you type here is stored on this website.</p>
+
+        <form id="contactForm" novalidate>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="contactName">Your name</label>
+                    <input type="text" class="form-control" id="contactName" autocomplete="name" maxlength="80" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="contactEmail">Your email address</label>
+                    <input type="email" class="form-control" id="contactEmail" autocomplete="email" maxlength="120" required>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="contactTopic">Topic</label>
+                    <select class="form-select" id="contactTopic">
+                        <option value="General question">General question</option>
+                        <option value="Report a problem">Report a problem with the app</option>
+                        <option value="Content correction">Content correction (wrong answer or note)</option>
+                        <option value="Account or data request">Account or data deletion request</option>
+                        <option value="Parent or guardian request">Parent / guardian request</option>
+                        <option value="School partnership">School, teacher or partnership enquiry</option>
+                        <option value="Security concern">Security concern</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="contactMessage">Message</label>
+                    <textarea class="form-control" id="contactMessage" rows="5" maxlength="2000" placeholder="Tell us how we can help. For content corrections, please include the subject, topic and question." required></textarea>
+                </div>
+            </div>
+            <div class="legal-actions">
+                <button type="submit" class="glass-btn">Open email app with message</button>
+                <a class="secondary-btn" href="mailto:mendysam32@gmail.com">Email us directly</a>
+            </div>
+            <div id="contactHint" class="small mt-3" role="status" aria-live="polite"></div>
+        </form>
+
+        <h2>What to include</h2>
+        <ul>
+            <li><strong>Problems with the app:</strong> which device or browser you use, what you were doing, and what went wrong.</li>
+            <li><strong>Wrong answers or notes:</strong> the subject, topic and the question or note text (a screenshot helps).</li>
+            <li><strong>Account or data requests:</strong> the username and display name on the account. Parents and guardians may contact us on behalf of a child.</li>
+            <li><strong>Security concerns:</strong> enough detail for us to reproduce the issue. Please do not access other people&rsquo;s accounts or data.</li>
+        </ul>
+
+        <h2>Common questions</h2>
+        <dl class="legal-faq">
+            <dt>I forgot my student password. What can I do?</dt>
+            <dd>Ask your teacher or school administrator, or email us with your username and display name and we will help you get back into your account.</dd>
+            <dt>How do I delete my account and data?</dt>
+            <dd>Email us with the topic &ldquo;Account or data deletion request&rdquo; and include your username and display name. See our <a href="privacy.html#retention">Privacy Policy</a> for details.</dd>
+            <dt>I&rsquo;m a teacher or school interested in using Tech Monster.</dt>
+            <dd>Choose &ldquo;School, teacher or partnership enquiry&rdquo; and tell us about your school and subjects. Teacher accounts are created by the Tech Monster team.</dd>
+            <dt>Why do you ask for my email address in this form?</dt>
+            <dd>Only so that we can reply to you. The form uses your own email app, and we do not store anything on this website.</dd>
+        </dl>
+
+        <div class="legal-actions">
+            <a class="secondary-btn" href="about.html">About Tech Monster</a>
+            <a class="secondary-btn" href="privacy.html">Privacy Policy</a>
+            <a class="secondary-btn" href="terms.html">Terms of Use</a>
+        </div>
+    </article>
+</main>
+
+<footer class="brand-footer signature-footer">
+    <span class="signature-mark">S&amp;P Group</span>
+    <span class="signature-line">Created by S&amp;P Groups &bull; Tech Monster Signature</span>
+    <nav class="legal-links" aria-label="Information pages">
+        <a href="help.html">Help Center</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+    <a href="safeguarding.html">Safeguarding</a>
+    </nav>
+</footer>
+
+<script>
+(function () {
+    var form = document.getElementById("contactForm");
+    var hint = document.getElementById("contactHint");
+    if (!form) return;
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = document.getElementById("contactName").value.trim();
+        var email = document.getElementById("contactEmail").value.trim();
+        var topic = document.getElementById("contactTopic").value;
+        var message = document.getElementById("contactMessage").value.trim();
+
+        if (!name || !email || !message) {
+            hint.style.color = "#b45309";
+            hint.textContent = "Please fill in your name, email address and message.";
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            hint.style.color = "#b45309";
+            hint.textContent = "Please enter a valid email address.";
+            return;
+        }
+
+        var subject = "[Tech Monster] " + topic + " - " + name;
+        var body = "Name: " + name + "\nEmail: " + email + "\nTopic: " + topic + "\n\n" + message;
+        var mailto = "mailto:mendysam32@gmail.com"
+            + "?subject=" + encodeURIComponent(subject)
+            + "&body=" + encodeURIComponent(body);
+
+        hint.style.color = "#166534";
+        hint.textContent = "Opening your email app… If nothing happens, email mendysam32@gmail.com directly.";
+        window.location.href = mailto;
+    });
+})();
+</script>
+</body>
+</html>
