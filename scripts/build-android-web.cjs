@@ -62,6 +62,7 @@ copyDir(path.join(root, "data"), path.join(out, "data"), (file) => file.toLowerC
 // Admin tools are web-only; never ship them inside the Android app.
 rm(path.join(out, "admin.html"));
 rm(path.join(out, "js", "admin.js"));
+rm(path.join(out, "css", "admin.css"));
 
 const versionPath = path.join(out, "version.json");
 const manifest = JSON.parse(fs.readFileSync(versionPath, "utf8"));

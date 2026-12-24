@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v19";
+const CACHE_VERSION = "v20";
 const CACHE_NAME = `tech-monster-shell-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `tech-monster-data-${CACHE_VERSION}`;
 const API_PREFIX = "/api/";
@@ -44,6 +44,7 @@ const SHELL_URLS = [
   "./css/levelup.css",
   "./css/onboarding.css",
   "./css/legal.css",
+  "./css/admin.css",
   "./js/bootstrap.bundle.min.js",
   "./js/admin.js",
   "./js/api.js",

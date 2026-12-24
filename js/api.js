@@ -463,7 +463,21 @@ const API = {
     async adminNotes(method = "GET", body = null) {
         return this.request("/admin/notes", { method, staff: true, ...(body ? { body: JSON.stringify(body) } : {}) });
     },
-    async adminStudents() { return this.request("/admin/students", { staff: true }); },
+    async adminStudents(options = {}) {
+        let query = "";
+        if (typeof options === "string") {
+            query = options ? `?${options.replace(/^\?/, "")}` : "";
+        } else if (options && typeof options === "object") {
+            const params = new URLSearchParams();
+            if (options.search) params.set("search", String(options.search));
+            if (options.class) params.set("class", String(options.class));
+            if (options.limit) params.set("limit", String(options.limit));
+            if (options.offset) params.set("offset", String(options.offset));
+            const qs = params.toString();
+            query = qs ? `?${qs}` : "";
+        }
+        return this.request(`/admin/students${query}`, { staff: true });
+    },
     async adminStudentAccess(studentId, allowedSubjects = []) {
         return this.request("/admin/students/access", { method: "POST", staff: true, body: JSON.stringify({ studentId, allowedSubjects }) });
     },
@@ -476,6 +490,7 @@ const API = {
     async approveCertificate(studentId, subject, approved = true) {
         return this.request("/admin/certificates", { method: "POST", staff: true, body: JSON.stringify({ studentId, subject, approved }) });
     },
+    async adminCertificates() { return this.request("/admin/certificates", { staff: true }); },
     async adminRecover(email) {
         return this.request("/admin/recover", { method: "POST", body: JSON.stringify({ email }) });
     },
