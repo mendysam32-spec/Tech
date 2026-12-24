@@ -12,6 +12,7 @@ CLOUDFLARE_SETUP.md
 FRESH_DEPLOY_CHECKLIST.md
 WAEC_ENGLISH_NOTES.md
 cloudflare/
+docs/
 wrangler.toml
 package.json
 package-lock.json

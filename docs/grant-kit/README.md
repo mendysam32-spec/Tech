@@ -20,6 +20,12 @@ This folder contains everything needed to apply for grants and accelerators. It 
 - **[safeguarding-and-child-data.md](safeguarding-and-child-data.md)** — child safeguarding and data protection statement (internal master copy; the public version is live at `safeguarding.html` and linked in the footer)
 - **Admin → Pilot Impact Snapshot** (inside the app) — generates the anonymous aggregate numbers and CSV export used in applications
 
+## Ready-to-send one-page pack
+
+- **[pack/tech-monster-one-pager.pdf](pack/tech-monster-one-pager.pdf)** — one-page A4 PDF overview for grant portals and email attachments (pre-pilot wording; no invented numbers)
+- **[pack/one-pager.html](pack/one-pager.html)** — editable source for the PDF (open in a browser and print to A4, or regenerate with Electron `printToPDF`)
+- **[pack/README.md](pack/README.md)** — what the pack contains and what to update after the school pilot
+
 ## What to fill in before submitting anything
 
 Anything written as `[FILL: ...]` is a fact only you know. Search the kit for `[FILL` and complete each one:
