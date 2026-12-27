@@ -11,6 +11,10 @@ let isTopicMode = false;
 let isExamPrep = false;
 let isRetryWrong = false;
 let isTutorial = false;
+let isGroupMode = false;
+let isEventMode = false;
+let groupIdFilter = "";
+let eventIdFilter = "";
 let examTopicPlan = [];
 let topicFilter = null;
 let passageFilter = null;
@@ -212,6 +216,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     isExamPrep = urlParams.get("mode") === "exam_prep";
     isRetryWrong = urlParams.get("mode") === "retry_wrong";
     isTutorial = urlParams.get("mode") === "tutorial";
+    isGroupMode = urlParams.get("mode") === "group";
+    isEventMode = urlParams.get("mode") === "event";
+    groupIdFilter = isGroupMode ? String(urlParams.get("groupId") || "").trim() : "";
+    eventIdFilter = isEventMode ? String(urlParams.get("eventId") || "").trim() : "";
+    try { localStorage.removeItem("tm_lastQuizContext"); } catch (_) {}
     paperYear = urlParams.get("year");
     topicFilter = urlParams.get("topic");
     passageFilter = urlParams.get("passage");
@@ -248,6 +257,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         localStorage.setItem("tm_selectedSubject", urlSubject);
     } else {
         selectedSubject = localStorage.getItem("tm_selectedSubject") || "Technical Drawing";
+    }
+
+    // Group challenges and live events use the normal quiz flow; their points
+    // come from the server-verified score when the attempt is saved.
+    if (isGroupMode && groupIdFilter) {
+        const moodEl = document.getElementById("quizMood");
+        if (moodEl) moodEl.textContent = `Group Challenge • ${selectedSubject} • Points count for your group`;
+    }
+    if (isEventMode && eventIdFilter) {
+        const moodEl = document.getElementById("quizMood");
+        if (moodEl) moodEl.textContent = `Live Event • ${selectedSubject} • Points count for the leaderboard`;
     }
 
     // Topic practice shows dedicated header / untimed
@@ -907,7 +927,7 @@ async function submitQuiz() {
         questions: selectedQuestions.map(q => ({ ...q, topic: topicForQuestion(q) })),
         userAnswers,
         meta: {
-            mode: isPaperMode ? "paper" : isTopicMode ? "topic" : isExamPrep ? "exam_prep" : "normal",
+            mode: isGroupMode && groupIdFilter ? "group" : isEventMode && eventIdFilter ? "event" : isPaperMode ? "paper" : isTopicMode ? "topic" : isExamPrep ? "exam_prep" : "normal",
             subject: selectedSubject,
             year: paperYear,
             topic: topicFilter,
@@ -916,6 +936,8 @@ async function submitQuiz() {
             passageTitle: attemptPassages.titles[0] || activePassageTitle || null,
             passageTitles: attemptPassages.titles,
             passageCount: attemptPassages.titles.length,
+            groupId: isGroupMode && groupIdFilter ? groupIdFilter : null,
+            eventId: isEventMode && eventIdFilter ? eventIdFilter : null,
             score: percentage,
             at: Date.now()
         }
@@ -929,13 +951,28 @@ async function updateUserStats(score, topicResults) {
     const beforeUser = Storage.getCurrentUser();
     const beforeUnlocked = Storage.unlockedAvatars(beforeUser).map(a => a.id);
     localStorage.removeItem("tm_lastAvatarUnlock");
+    localStorage.removeItem("tm_lastQuizContext");
     let savedToServer = false;
+    const context = {};
+    if (isGroupMode && groupIdFilter) context.groupId = groupIdFilter;
+    if (isEventMode && eventIdFilter) context.eventId = eventIdFilter;
     try {
         // Send the attempt time so offline attempts replayed after UTC midnight
         // still advance the daily/weekly challenge they actually belong to.
-        const data = await API.saveScore(score, topicResults, selectedSubject, Date.now());
+        const data = await API.saveScore(score, topicResults, selectedSubject, Date.now(), context);
         Storage.adoptServerUser(data.user);
         savedToServer = !data.local;
+        if (context.groupId || context.eventId) {
+            try {
+                localStorage.setItem("tm_lastQuizContext", JSON.stringify({
+                    groupId: context.groupId || "",
+                    eventId: context.eventId || "",
+                    groupResult: data.groupResult || null,
+                    eventResult: data.eventResult || null,
+                    offline: false
+                }));
+            } catch (_) {}
+        }
         // Keep the on-device challenge mirror and the result-screen summary in
         // sync with the verified attempt (server or local handler response).
         if (typeof TMChallenges !== "undefined") {
@@ -951,6 +988,17 @@ async function updateUserStats(score, topicResults) {
         }
     } catch (_) {
         Storage.updateLocalStats(score, topicResults, selectedSubject);
+        if (context.groupId || context.eventId) {
+            try {
+                localStorage.setItem("tm_lastQuizContext", JSON.stringify({
+                    groupId: context.groupId || "",
+                    eventId: context.eventId || "",
+                    groupResult: null,
+                    eventResult: null,
+                    offline: true
+                }));
+            } catch (_) {}
+        }
     }
     const afterUser = Storage.getCurrentUser();
     const afterUnlocked = Storage.unlockedAvatars(afterUser).map(a => a.id);

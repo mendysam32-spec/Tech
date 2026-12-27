@@ -14,6 +14,7 @@ import {
 } from "./_utils.js";
 import { STATIC_QUESTION_KEYS } from "./_staticQuestionKey.js";
 import { applyQuizToChallenges, DAY_MS } from "./_challenges.js";
+import { applyQuizToGroup, applyQuizToLiveEvent } from "./_groups_events.js";
 
 // Offline attempts are replayed later; attribute their challenge progress to
 // the UTC day/week they were completed in. Bounded to a recent window and
@@ -35,7 +36,11 @@ export async function onRequestPost({ request, env }) {
     const user = await getUserFromToken(env, request);
     if (!user) return json({ error: "Please login again." }, 401);
 
-    const { topicResults, subject, attemptedAt } = await request.json();
+    const { topicResults, subject, attemptedAt, groupId, eventId } = await request.json();
+    // Optional quiz context: a group challenge or an admin live event. Only
+    // one context is applied per attempt, using the server-verified score.
+    const contextGroupId = !eventId && groupId ? String(groupId).trim().slice(0, 64) : "";
+    const contextEventId = eventId ? String(eventId).trim().slice(0, 64) : "";
     const submitted = Array.isArray(topicResults) ? topicResults.slice(0, 200) : [];
     if (!submitted.length) return json({ error: "Quiz results are required." }, 400);
 
@@ -170,13 +175,45 @@ export async function onRequestPost({ request, env }) {
       }, challengeAttemptTime(attemptedAt, now));
     } catch (_) {}
 
+    // Group / live-event points also come only from the verified score above.
+    // Missing tables, timing issues or membership errors must never block the
+    // quiz save; they are returned as a non-applied result for the result page.
+    let groupResult = null;
+    if (contextGroupId) {
+      try {
+        groupResult = await applyQuizToGroup(env, user, {
+          groupId: contextGroupId,
+          score: cleanScore,
+          subject: quizSubject,
+          now
+        });
+      } catch (_) {
+        groupResult = { applied: false, context: "group", groupId: contextGroupId, error: "Could not record group points." };
+      }
+    }
+    let eventResult = null;
+    if (contextEventId) {
+      try {
+        eventResult = await applyQuizToLiveEvent(env, user, {
+          eventId: contextEventId,
+          score: cleanScore,
+          subject: quizSubject,
+          now
+        });
+      } catch (_) {
+        eventResult = { applied: false, context: "event", eventId: contextEventId, error: "Could not record live event points." };
+      }
+    }
+
     const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
     return json({
       user: publicUser(updated),
       levelUp: coinsAwarded > 0 ? { from: previousLevel, to: level, coins: coinsAwarded } : null,
       xpGained,
       boosted: doubleXp,
-      challengeProgress
+      challengeProgress,
+      groupResult,
+      eventResult
     });
   } catch (error) {
     return json({ error: "Could not save score." }, 500);

@@ -56,9 +56,12 @@ wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_recommendations.sq
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_economy.sql
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_ses_notes.sql
 wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_challenges.sql
+wrangler d1 execute tech_monster_db --file=cloudflare/upgrade_groups_events.sql
 ```
 
 > **Daily & Weekly Challenges.** `upgrade_challenges.sql` creates the `challenge_progress` table used to track challenge progress from server-verified quiz scores and to pay out coin rewards once. Without it, the Challenges page falls back to on-device progress.
+
+> **Study Groups & Live Events.** `upgrade_groups_events.sql` adds the `diamonds` and `cosmetics` columns to `students` and creates the group and live-event tables (`groups`, `group_members`, `group_invites`, `group_attempts`, `group_payouts`, `live_events`, `live_event_participants`, `live_event_attempts`, `live_event_payouts`). Fresh databases already get these from `cloudflare/schema.sql`. Admins create timed events (with a diamond or coin prize pool) in the Control Room under **Live Events**; students join groups from the sidebar **Groups** page and enter events from **Live Events**. Diamonds are spent on avatar frames and profile titles in **Settings → Cosmetic Shop**.
 
 If D1 says a column already exists, ignore that line and run the remaining statements from the SQL file.
 

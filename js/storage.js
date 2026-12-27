@@ -71,6 +71,35 @@ const FEATURE_PRICES = {
     streak_shield: { 50: 7, 150: 30 },
     premium_themes: { 100: 30, 250: 90, 500: 365 }
 };
+// Diamond-priced cosmetics (frames + titles). Prices are in diamonds (gems).
+// Keep identical to COSMETIC_CATALOG in functions/api/_utils.js.
+const TM_COSMETIC_CATALOG = {
+    frame_bronze: { id: "frame_bronze", type: "frame", name: "Bronze Frame", price: 30 },
+    frame_silver: { id: "frame_silver", type: "frame", name: "Silver Frame", price: 60 },
+    frame_gold: { id: "frame_gold", type: "frame", name: "Gold Frame", price: 120 },
+    frame_neon: { id: "frame_neon", type: "frame", name: "Neon Frame", price: 180 },
+    frame_flame: { id: "frame_flame", type: "frame", name: "Flame Frame", price: 240 },
+    frame_galaxy: { id: "frame_galaxy", type: "frame", name: "Galaxy Frame", price: 320 },
+    title_scholar: { id: "title_scholar", type: "title", name: "Scholar", price: 20 },
+    title_quiz_master: { id: "title_quiz_master", type: "title", name: "Quiz Master", price: 50 },
+    title_td_pro: { id: "title_td_pro", type: "title", name: "TD Pro", price: 80 },
+    title_streak_legend: { id: "title_streak_legend", type: "title", name: "Streak Legend", price: 100 },
+    title_monster: { id: "title_monster", type: "title", name: "Tech Monster", price: 180 }
+};
+const TM_COSMETIC_IDS = Object.keys(TM_COSMETIC_CATALOG);
+function normalizeCosmeticsData(value) {
+    const data = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const owned = [...new Set((Array.isArray(data.owned) ? data.owned : [])
+        .map(id => String(id || "").trim())
+        .filter(id => Object.prototype.hasOwnProperty.call(TM_COSMETIC_CATALOG, id)))];
+    const frameItem = TM_COSMETIC_CATALOG[data.frame];
+    const titleItem = TM_COSMETIC_CATALOG[data.title];
+    return {
+        owned,
+        frame: frameItem && frameItem.type === "frame" && owned.includes(frameItem.id) ? frameItem.id : "",
+        title: titleItem && titleItem.type === "title" && owned.includes(titleItem.id) ? titleItem.id : ""
+    };
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTH_MS = 30 * DAY_MS;
 const FREE_FEATURES_BY_SUBJECT = {
@@ -156,6 +185,10 @@ const Storage = {
             ...(local || {}),
             ...serverUser,
             coins: Number(serverUser.coins ?? local?.coins ?? 0),
+            diamonds: Number(serverUser.diamonds ?? local?.diamonds ?? 0),
+            cosmetics: serverUser.cosmetics !== undefined
+                ? normalizeCosmeticsData(serverUser.cosmetics)
+                : normalizeCosmeticsData(local?.cosmetics),
             featureUnlocks: {
                 ...this.normalizeFeatureUnlocks(local?.featureUnlocks),
                 ...this.normalizeFeatureUnlocks(serverUser.featureUnlocks)
@@ -394,6 +427,8 @@ const Storage = {
             xp: Number(user.xp || 0),
             level: Storage.levelFromXP(user.xp),
             coins: Number(user.coins || 0),
+            diamonds: Math.max(0, Math.floor(Number(user.diamonds || 0))),
+            cosmetics: normalizeCosmeticsData(user.cosmetics),
             bestScore: Number(user.bestScore || user.best_score || 0),
             totalQuizzes: Number(user.totalQuizzes || user.total_quizzes || 0),
             streak: Number(user.streak || 0),
@@ -653,6 +688,10 @@ const Storage = {
         const photo = this.avatarFor(user) === "custom-photo" ? this.photoFor(user) : "";
         target.className = `${target.className.replace(/has-photo/g, "").trim()} ${sizeClass}`.trim();
         target.style.fontSize = "";
+        // Equipped diamond cosmetic frame (CSS keys off data-frame on the bubble).
+        const frame = this.getEquippedFrame(user);
+        if (frame) target.dataset.frame = frame;
+        else delete target.dataset.frame;
         if (photo) {
             const safePhoto = /^(?:data:image\/|https?:\/\/)/i.test(photo) ? this.escapeHTML(photo) : "";
             if (safePhoto) {
@@ -888,6 +927,61 @@ const Storage = {
         return true;
     },
 
+    getDiamonds() {
+        const user = this.getCurrentUser();
+        return user ? Number(user.diamonds || 0) : 0;
+    },
+
+    addDiamonds(amount) {
+        if (!amount) return this.getCurrentUser();
+        const user = this.getCurrentUser();
+        if (!user) return null;
+        user.diamonds = Math.max(0, Number(user.diamonds || 0) + Number(amount));
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
+        this.saveUsers(users);
+        this.setCurrentUser(user);
+        return user;
+    },
+
+    spendDiamonds(amount) {
+        const user = this.getCurrentUser();
+        if (!user) return false;
+        const current = Number(user.diamonds || 0);
+        if (current < Number(amount)) return false;
+        user.diamonds = current - Number(amount);
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? user : u);
+        this.saveUsers(users);
+        this.setCurrentUser(user);
+        return true;
+    },
+
+    // --- Diamond cosmetic catalog (frames + titles) ---
+    cosmeticCatalog() { return TM_COSMETIC_CATALOG; },
+    cosmeticList() { return TM_COSMETIC_IDS.map(id => TM_COSMETIC_CATALOG[id]); },
+    cosmeticFor(cosmeticId) { return TM_COSMETIC_CATALOG[cosmeticId] || null; },
+    cosmeticName(cosmeticId) { return TM_COSMETIC_CATALOG[cosmeticId]?.name || ""; },
+    getCosmetics(user) {
+        const u = user || this.getCurrentUser();
+        return normalizeCosmeticsData(u?.cosmetics);
+    },
+    isCosmeticOwned(user, cosmeticId) {
+        return this.getCosmetics(user).owned.includes(cosmeticId);
+    },
+    getEquippedFrame(user) {
+        return this.getCosmetics(user).frame || "";
+    },
+    getEquippedTitle(user) {
+        const id = this.getCosmetics(user).title;
+        return id ? (TM_COSMETIC_CATALOG[id]?.name || "") : "";
+    },
+    titleBadgeHTML(user) {
+        const title = this.getEquippedTitle(user);
+        if (!title) return "";
+        return `<span class="tm-cosmetic-title">${this.escapeHTML(title)}</span>`;
+    },
+
     levelRewardCoins(nextLevel) {
         return Math.round(75 * nextLevel);
     },
@@ -1045,5 +1139,734 @@ const Storage = {
         this.saveUsers(users);
         this.setCurrentUser(user);
         return { success: true, days, expiry, coinsRemaining: user.coins, user };
+    },
+
+    // --- Diamond cosmetic purchases + equipping (cloud with offline fallback) ---
+    async buyCosmetic(cosmeticId) {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "No user logged in." };
+        const item = TM_COSMETIC_CATALOG[cosmeticId];
+        if (!item) return { success: false, error: "Unknown cosmetic item." };
+        if (this.isCosmeticOwned(user, cosmeticId)) {
+            return { success: false, error: "You already own this item." };
+        }
+        if (Number(user.diamonds || 0) < Number(item.price)) {
+            return { success: false, error: "Not enough diamonds." };
+        }
+        if (typeof API !== "undefined" && typeof API.buyCosmetic === "function") {
+            try {
+                const data = await API.buyCosmetic(cosmeticId);
+                if (data?.error || data?.success === false) {
+                    return { success: false, error: data.error || "Could not buy this item." };
+                }
+                if (data?.user) this.adoptServerUser(data.user);
+                return { success: true, cosmeticId, item, user: this.getCurrentUser(), diamondsRemaining: this.getDiamonds() };
+            } catch (error) {
+                const status = Number(error?.status || 0);
+                if (status >= 400 && status < 500) {
+                    return { success: false, error: error.message || "Could not buy this item." };
+                }
+                // Offline/network failure: the API layer queued the request via Sync,
+                // so apply the purchase locally; the server re-validates on replay.
+            }
+        }
+        return this.buyCosmeticLocal(cosmeticId);
+    },
+
+    buyCosmeticLocal(cosmeticId) {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "No user logged in." };
+        const item = TM_COSMETIC_CATALOG[cosmeticId];
+        if (!item) return { success: false, error: "Unknown cosmetic item." };
+        const cosmetics = normalizeCosmeticsData(user.cosmetics);
+        if (cosmetics.owned.includes(cosmeticId)) return { success: false, error: "You already own this item." };
+        const price = Number(item.price);
+        const currentDiamonds = Number(user.diamonds || 0);
+        if (currentDiamonds < price) return { success: false, error: "Not enough diamonds." };
+        user.diamonds = currentDiamonds - price;
+        user.cosmetics = normalizeCosmeticsData({
+            owned: [...cosmetics.owned, cosmeticId],
+            frame: item.type === "frame" ? cosmeticId : cosmetics.frame,
+            title: item.type === "title" ? cosmeticId : cosmetics.title
+        });
+        const saved = this.normalizeUser(user);
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? saved : u);
+        this.saveUsers(users);
+        this.setCurrentUser(saved);
+        return { success: true, cosmeticId, item, diamondsRemaining: saved.diamonds, user: saved };
+    },
+
+    async equipCosmetic(cosmeticId, slot = "") {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "No user logged in." };
+        if (cosmeticId) {
+            const item = TM_COSMETIC_CATALOG[cosmeticId];
+            if (!item) return { success: false, error: "Unknown cosmetic item." };
+            if (!this.isCosmeticOwned(user, cosmeticId)) return { success: false, error: "Buy this item before equipping it." };
+        } else if (slot !== "frame" && slot !== "title") {
+            return { success: false, error: "Choose a frame or title to remove." };
+        }
+        if (typeof API !== "undefined" && typeof API.equipCosmetic === "function") {
+            try {
+                const data = await API.equipCosmetic(cosmeticId, cosmeticId ? "" : slot);
+                if (data?.error || data?.success === false) {
+                    return { success: false, error: data.error || "Could not update your cosmetics." };
+                }
+                if (data?.user) this.adoptServerUser(data.user);
+                return { success: true, user: this.getCurrentUser() };
+            } catch (error) {
+                const status = Number(error?.status || 0);
+                if (status >= 400 && status < 500) {
+                    return { success: false, error: error.message || "Could not update your cosmetics." };
+                }
+            }
+        }
+        return this.equipCosmeticLocal(cosmeticId, slot);
+    },
+
+    equipCosmeticLocal(cosmeticId, slot = "") {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "No user logged in." };
+        const cosmetics = normalizeCosmeticsData(user.cosmetics);
+        let next;
+        if (!cosmeticId) {
+            if (slot !== "frame" && slot !== "title") return { success: false, error: "Choose a frame or title to remove." };
+            next = { owned: cosmetics.owned, frame: slot === "frame" ? "" : cosmetics.frame, title: slot === "title" ? "" : cosmetics.title };
+        } else {
+            const item = TM_COSMETIC_CATALOG[cosmeticId];
+            if (!item) return { success: false, error: "Unknown cosmetic item." };
+            if (!cosmetics.owned.includes(cosmeticId)) return { success: false, error: "Buy this item before equipping it." };
+            next = { owned: cosmetics.owned, frame: item.type === "frame" ? cosmeticId : cosmetics.frame, title: item.type === "title" ? cosmeticId : cosmetics.title };
+        }
+        user.cosmetics = normalizeCosmeticsData(next);
+        const saved = this.normalizeUser(user);
+        const key = this.accountKey(user);
+        const users = this.getUsers().map(u => this.accountKey(u) === key ? saved : u);
+        this.saveUsers(users);
+        this.setCurrentUser(saved);
+        return { success: true, user: saved };
+    },
+
+    /* =====================================================
+       OFFLINE / ELECTRON MIRRORS — study groups + live events
+       Cloud mode uses /api/groups and /api/live-events; these
+       localStorage mirrors keep the same shapes for device mode.
+       ===================================================== */
+    localGroupsStore() {
+        const raw = this.readJSON("tm_localGroups", null);
+        if (!raw || typeof raw !== "object") return { groups: [], invites: [] };
+        return {
+            groups: Array.isArray(raw.groups) ? raw.groups : [],
+            invites: Array.isArray(raw.invites) ? raw.invites : []
+        };
+    },
+
+    saveLocalGroupsStore(store) {
+        localStorage.setItem("tm_localGroups", JSON.stringify({ groups: store.groups || [], invites: store.invites || [] }));
+    },
+
+    _localDisplayUser(user) {
+        if (!user) return null;
+        return { id: user.id, name: user.profile?.nickname || user.name || "Student", username: user.username || user.name || "", avatar: user.profile?.avatar || user.avatar || "avatar1" };
+    },
+
+    _localFindUser(identifier) {
+        const wanted = String(identifier || "").trim().toLowerCase();
+        if (!wanted) return null;
+        const all = [this.getCurrentUser(), ...this.getUsers()].filter(Boolean);
+        return all.find(u => String(u.username || "").toLowerCase() === wanted)
+            || all.find(u => String(u.name || "").toLowerCase() === wanted)
+            || null;
+    },
+
+    _localFindUserById(userId) {
+        const current = this.getCurrentUser();
+        if (current && current.id === userId) return current;
+        return this.getUsers().find(u => u.id === userId) || null;
+    },
+
+    _adjustLocalCoins(userId, delta) {
+        const current = this.getCurrentUser();
+        const users = this.getUsers();
+        const index = users.findIndex(u => u.id === userId);
+        if (current && current.id === userId) {
+            current.coins = Math.max(0, Number(current.coins || 0) + Number(delta || 0));
+            if (index >= 0) users[index] = this.normalizeUser(current); else users.push(this.normalizeUser(current));
+            this.saveUsers(users);
+            this.setCurrentUser(current);
+            return current.coins;
+        }
+        if (index >= 0) {
+            users[index] = this.normalizeUser({ ...users[index], coins: Math.max(0, Number(users[index].coins || 0) + Number(delta || 0)) });
+            this.saveUsers(users);
+            return users[index].coins;
+        }
+        return null;
+    },
+
+    _creditLocalCurrency(userId, type, amount) {
+        const value = Math.max(0, Math.floor(Number(amount) || 0));
+        if (!value) return;
+        const current = this.getCurrentUser();
+        if (current && current.id === userId) {
+            if (type === "coins") this.addCoins(value);
+            else this.addDiamonds(value);
+            return;
+        }
+        const field = type === "coins" ? "coins" : "diamonds";
+        const users = this.getUsers().map(u => u.id === userId
+            ? this.normalizeUser({ ...u, [field]: Number(u[field] || 0) + value })
+            : u);
+        this.saveUsers(users);
+    },
+
+    getLocalGroupsState() {
+        const user = this.getCurrentUser();
+        const store = this.localGroupsStore();
+        const nowIso = new Date().toISOString();
+        const costs = { create: 100, invite: 15, makePublic: 50, entryFee: 25, seasonDays: 14, maxMembers: 30 };
+        const pendingInviteGroups = new Set(store.invites.filter(i => i.inviteeId === user?.id && i.status === "pending").map(i => i.groupId));
+        const groups = [];
+        (store.groups || []).forEach(g => {
+            if (g.status !== "active") return;
+            const members = (g.members || []).map(m => {
+                const u = this._localFindUserById(m.studentId);
+                const display = u ? { name: u.profile?.nickname || u.name || "Student", avatar: u.profile?.avatar || u.avatar || "avatar1" } : { name: m.name || "Student", avatar: m.avatar || "avatar1" };
+                return {
+                    studentId: m.studentId,
+                    name: display.name,
+                    avatar: display.avatar,
+                    frame: u ? this.getCosmetics(u).frame : (m.frame || ""),
+                    title: u ? this.getCosmetics(u).title : (m.title || ""),
+                    role: m.role || "member",
+                    points: Number(m.points || 0),
+                    attempts: Number(m.attempts || 0),
+                    joinedAt: m.joinedAt || ""
+                };
+            });
+            members.sort((a, b) => b.points - a.points || a.attempts - b.attempts || String(a.joinedAt).localeCompare(String(b.joinedAt)));
+            const leaderboard = members.map((m, index) => ({ ...m, rank: index + 1 }));
+            const mine = members.find(m => m.studentId === user?.id) || null;
+            const isMember = Boolean(mine);
+            const isPublic = Boolean(g.isPublic);
+            if (!isMember && !isPublic) return;
+            const myEntry = mine ? leaderboard.find(m => m.studentId === user?.id) : null;
+            const owner = this._localFindUserById(g.ownerId);
+            groups.push({
+                id: g.id,
+                name: g.name,
+                description: g.description || "",
+                subject: g.subject || "Technical Drawing",
+                ownerId: g.ownerId,
+                ownerName: owner ? (owner.profile?.nickname || owner.name) : "Student",
+                entryFee: Number(g.entryFee || 25),
+                prizePool: Number(g.prizePool || 0),
+                isPublic,
+                status: g.status,
+                season: Number(g.season || 1),
+                seasonEndsAt: g.seasonEndsAt || "",
+                seasonEnded: Boolean(g.seasonEndsAt && nowIso >= g.seasonEndsAt),
+                totalPoints: Number(g.totalPoints || 0),
+                memberCount: members.length,
+                maxMembers: 30,
+                myRole: mine ? mine.role : "",
+                isMember,
+                myPoints: mine ? mine.points : 0,
+                myAttempts: mine ? mine.attempts : 0,
+                myRank: myEntry ? myEntry.rank : 0,
+                hasPendingInvite: pendingInviteGroups.has(g.id),
+                leaderboard,
+                payouts: isMember ? (g.payouts || []).slice(0, 6) : [],
+                createdAt: g.createdAt || "",
+                updatedAt: g.updatedAt || ""
+            });
+        });
+        groups.sort((a, b) => Number(b.isMember) - Number(a.isMember) || String(b.createdAt).localeCompare(String(a.createdAt)));
+        const invites = store.invites.filter(i => i.inviteeId === user?.id && i.status === "pending").map(i => {
+            const g = store.groups.find(x => x.id === i.groupId);
+            if (!g || g.status !== "active") return null;
+            const inviter = this._localFindUserById(i.inviterId);
+            return {
+                id: i.id,
+                groupId: g.id,
+                groupName: g.name,
+                subject: g.subject || "Technical Drawing",
+                entryFee: Number(g.entryFee || 25),
+                prizePool: Number(g.prizePool || 0),
+                season: Number(g.season || 1),
+                seasonEndsAt: g.seasonEndsAt || "",
+                inviterName: inviter ? (inviter.profile?.nickname || inviter.name) : "Student",
+                createdAt: i.createdAt || ""
+            };
+        }).filter(Boolean);
+        return { costs, groups, invites, serverNow: nowIso };
+    },
+
+    localGroupAction(body) {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "Please login again." };
+        const store = this.localGroupsStore();
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const action = String(body.action || "");
+        const costs = { create: 100, invite: 15, makePublic: 50, entryFee: 25 };
+        const fail = error => ({ success: false, error });
+        const done = (message, extra = {}) => ({
+            success: true,
+            message,
+            user: this.getCurrentUser(),
+            ...this.getLocalGroupsState(),
+            ...extra
+        });
+        const findGroup = id => store.groups.find(g => g.id === id);
+        const memberOf = (group, userId) => (group.members || []).find(m => m.studentId === userId) || null;
+        const addMember = (group, memberUser, role) => {
+            const display = this._localDisplayUser(memberUser);
+            group.members = group.members || [];
+            group.members.push({
+                studentId: memberUser.id,
+                name: display.name,
+                avatar: display.avatar,
+                frame: this.getCosmetics(memberUser).frame,
+                title: this.getCosmetics(memberUser).title,
+                role,
+                points: 0,
+                attempts: 0,
+                joinedAt: nowIso
+            });
+        };
+
+        if (action === "create") {
+            const name = String(body.name || "").replace(/<[^>]*>/g, "").trim().slice(0, 40);
+            if (name.length < 3) return fail("Group name must be at least 3 characters.");
+            if (store.groups.some(g => g.status === "active" && String(g.name).toLowerCase() === name.toLowerCase())) {
+                return fail("A group with that name already exists. Pick another name.");
+            }
+            if (Number(user.coins || 0) < costs.create) return fail(`Creating a group costs ${costs.create} gold coins. You need ${costs.create - Number(user.coins || 0)} more.`);
+            this._adjustLocalCoins(user.id, -costs.create);
+            const group = {
+                id: "grp-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+                name,
+                description: String(body.description || "").trim().slice(0, 240),
+                subject: String(body.subject || "Technical Drawing").slice(0, 60),
+                ownerId: user.id,
+                entryFee: costs.entryFee,
+                prizePool: 0,
+                isPublic: false,
+                status: "active",
+                season: 1,
+                seasonEndsAt: new Date(now.getTime() + 14 * DAY_MS).toISOString(),
+                totalPoints: 0,
+                members: [],
+                payouts: [],
+                createdAt: nowIso,
+                updatedAt: nowIso
+            };
+            addMember(group, this.getCurrentUser() || user, "owner");
+            store.groups.push(group);
+            this.saveLocalGroupsStore(store);
+            return done(`Group "${name}" created for ${costs.create} coins!`, { groupId: group.id });
+        }
+
+        if (action === "invite") {
+            const group = findGroup(String(body.groupId || ""));
+            if (!group || group.status !== "active") return fail("Group not found.");
+            if (!memberOf(group, user.id)) return fail("Only group members can invite students.");
+            const target = this._localFindUser(body.username);
+            if (!target) return fail(`No student found with username "${String(body.username || "").trim()}".`);
+            if (target.id === user.id) return fail("You cannot invite yourself.");
+            if (memberOf(group, target.id)) return fail(`${target.name} is already a member of this group.`);
+            if ((group.members || []).length >= 30) return fail("This group is full (30 members max).");
+            if (store.invites.some(i => i.groupId === group.id && i.inviteeId === target.id && i.status === "pending")) {
+                return fail(`An invitation is already waiting for ${target.name}.`);
+            }
+            if (Number(user.coins || 0) < costs.invite) return fail(`Inviting a student costs ${costs.invite} gold coins. You need ${costs.invite - Number(user.coins || 0)} more.`);
+            this._adjustLocalCoins(user.id, -costs.invite);
+            store.invites.push({ id: "inv-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), groupId: group.id, inviterId: user.id, inviteeId: target.id, status: "pending", createdAt: nowIso });
+            this.saveLocalGroupsStore(store);
+            return done(`Invitation sent to ${target.name}. They pay the ${group.entryFee}-coin entry fee when they accept.`);
+        }
+
+        if (action === "make_public") {
+            const group = findGroup(String(body.groupId || ""));
+            if (!group) return fail("Group not found.");
+            if (group.ownerId !== user.id) return fail("Only the group owner can make the group public.");
+            if (group.isPublic) return done("This group is already public.");
+            if (Number(user.coins || 0) < costs.makePublic) return fail(`Making a group public costs ${costs.makePublic} gold coins. You need ${costs.makePublic - Number(user.coins || 0)} more.`);
+            this._adjustLocalCoins(user.id, -costs.makePublic);
+            group.isPublic = true;
+            group.updatedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            return done(`"${group.name}" is now public! It costs ${costs.makePublic} coins and any student can join by paying the entry fee.`);
+        }
+
+        if (action === "accept_invite") {
+            const invite = store.invites.find(i => i.id === String(body.inviteId || ""));
+            if (!invite || invite.inviteeId !== user.id) return fail("Invitation not found.");
+            if (invite.status !== "pending") return fail("This invitation has already been handled.");
+            const group = findGroup(invite.groupId);
+            if (!group || group.status !== "active") return fail("This group is no longer active.");
+            if (memberOf(group, user.id)) {
+                invite.status = "accepted";
+                invite.respondedAt = nowIso;
+                this.saveLocalGroupsStore(store);
+                return done(`You are already a member of ${group.name}.`, { groupId: group.id });
+            }
+            if ((group.members || []).length >= 30) return fail("This group is full (30 members max).");
+            const fee = Math.max(0, Number(group.entryFee || 25));
+            if (Number(user.coins || 0) < fee) return fail(`Joining this group costs ${fee} gold coins (added to the prize pool). You need ${fee - Number(user.coins || 0)} more.`);
+            this._adjustLocalCoins(user.id, -fee);
+            invite.status = "accepted";
+            invite.respondedAt = nowIso;
+            addMember(group, this.getCurrentUser() || user, "member");
+            group.prizePool = Number(group.prizePool || 0) + fee;
+            group.updatedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            return done(`You joined "${group.name}"! Entry fee paid: ${fee} coins added to the prize pool.`, { groupId: group.id });
+        }
+
+        if (action === "decline_invite") {
+            const invite = store.invites.find(i => i.id === String(body.inviteId || ""));
+            if (!invite || invite.inviteeId !== user.id || invite.status !== "pending") return fail("Invitation not found.");
+            invite.status = "declined";
+            invite.respondedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            return done("Invitation declined.");
+        }
+
+        if (action === "join") {
+            const group = findGroup(String(body.groupId || ""));
+            if (!group || group.status !== "active") return fail("Group not found.");
+            if (!group.isPublic) return fail("This group is private. Ask a member to invite you.");
+            if (memberOf(group, user.id)) return fail("You are already a member of this group.");
+            if ((group.members || []).length >= 30) return fail("This group is full (30 members max).");
+            const fee = Math.max(0, Number(group.entryFee || 25));
+            if (Number(user.coins || 0) < fee) return fail(`Joining this group costs ${fee} gold coins (added to the prize pool). You need ${fee - Number(user.coins || 0)} more.`);
+            this._adjustLocalCoins(user.id, -fee);
+            addMember(group, this.getCurrentUser() || user, "member");
+            group.prizePool = Number(group.prizePool || 0) + fee;
+            group.updatedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            return done(`You joined "${group.name}"! Entry fee paid: ${fee} coins added to the prize pool.`, { groupId: group.id });
+        }
+
+        if (action === "leave") {
+            const group = findGroup(String(body.groupId || ""));
+            if (!group) return fail("Group not found.");
+            const member = memberOf(group, user.id);
+            if (!member) return fail("You are not a member of this group.");
+            if (group.ownerId === user.id || member.role === "owner") return fail("Group owners cannot leave their own group.");
+            group.members = (group.members || []).filter(m => m.studentId !== user.id);
+            group.updatedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            return done(`You left "${group.name}". Entry fees already paid stay in the group prize pool.`);
+        }
+
+        if (action === "settle") {
+            const group = findGroup(String(body.groupId || ""));
+            if (!group) return fail("Group not found.");
+            const caller = memberOf(group, user.id);
+            if (!caller) return fail("Only group members can settle a season.");
+            const seasonEnded = Boolean(group.seasonEndsAt && nowIso >= group.seasonEndsAt);
+            if (!seasonEnded && caller.role !== "owner") return fail("The season is still running. Wait for it to end before settling.");
+            if (!seasonEnded) {
+                // Early settlement by the owner is allowed once somebody has actually played.
+                const hasAttempts = (group.members || []).some(m => Number(m.attempts || 0) > 0);
+                if (!hasAttempts) return fail("No group challenge attempts yet this season — nothing to settle.");
+            }
+            const season = Number(group.season || 1);
+            const ranked = [...(group.members || [])].filter(m => Number(m.points || 0) > 0)
+                .sort((a, b) => b.points - a.points || a.attempts - b.attempts || String(a.joinedAt).localeCompare(String(b.joinedAt)))
+                .slice(0, 3);
+            const pool = Math.max(0, Math.floor(Number(group.prizePool || 0)));
+            const splits = ranked.length <= 1 ? [100] : ranked.length === 2 ? [70, 30] : [60, 25, 15];
+            const amounts = ranked.length ? splits.map(pct => Math.floor((pool * pct) / 100)) : [];
+            if (amounts.length) amounts[0] += pool - amounts.reduce((sum, v) => sum + v, 0);
+            const payouts = [];
+            ranked.forEach((m, index) => {
+                const amount = amounts[index] || 0;
+                const who = this._localFindUserById(m.studentId);
+                const name = who ? (who.profile?.nickname || who.name) : (m.name || "Student");
+                payouts.push({ season, rank: index + 1, points: Number(m.points || 0), amount, name, createdAt: nowIso });
+                if (amount > 0) this._creditLocalCurrency(m.studentId, "coins", amount);
+            });
+            group.payouts = [...payouts, ...(group.payouts || [])].slice(0, 12);
+            group.members.forEach(m => { m.points = 0; m.attempts = 0; });
+            group.prizePool = 0;
+            group.totalPoints = 0;
+            group.season = season + 1;
+            group.seasonEndsAt = new Date(now.getTime() + 14 * DAY_MS).toISOString();
+            group.updatedAt = nowIso;
+            this.saveLocalGroupsStore(store);
+            const paid = payouts.filter(p => p.amount > 0);
+            const summary = paid.length
+                ? `Season ${season} settled: ${paid.map(p => `${p.name} +${p.amount} 🪙`).join(", ")}. Season ${group.season} has started!`
+                : `Season ${season} settled. The prize pool was empty. Season ${group.season} has started!`;
+            return done(summary, { settlement: { ok: true, season, nextSeason: group.season, prizePool: pool, payouts, newSeasonEndsAt: group.seasonEndsAt } });
+        }
+
+        return fail("Unknown group action.");
+    },
+
+    localLiveEventsList() {
+        const list = this.readJSON("tm_liveEvents", []);
+        return Array.isArray(list) ? list : [];
+    },
+
+    saveLocalLiveEventsList(list) {
+        localStorage.setItem("tm_liveEvents", JSON.stringify(Array.isArray(list) ? list : []));
+    },
+
+    localLiveEventPhase(event, nowIso = new Date().toISOString()) {
+        if (!event) return "ended";
+        if (event.status === "cancelled") return "cancelled";
+        if (event.status === "settled" || event.settledAt) return "settled";
+        const startsAt = event.startsAt || event.starts_at || "";
+        const endsAt = event.endsAt || event.ends_at || "";
+        if (startsAt && nowIso < startsAt) return "upcoming";
+        if (endsAt && nowIso < endsAt) return "live";
+        return "ended";
+    },
+
+    getLocalLiveEventsState() {
+        const user = this.getCurrentUser();
+        const nowIso = new Date().toISOString();
+        const events = this.localLiveEventsList().filter(e => e && e.status !== "cancelled").map(e => {
+            const rewardType = e.rewardType === "coins" || e.reward_type === "coins" ? "coins" : "diamonds";
+            const board = (Array.isArray(e.leaderboard) ? e.leaderboard : []).map((p, index) => ({
+                studentId: p.studentId,
+                name: p.name || "Student",
+                avatar: p.avatar || "avatar1",
+                frame: p.frame || "",
+                title: p.title || "",
+                points: Number(p.points || 0),
+                attempts: Number(p.attempts || 0),
+                joinedAt: p.joinedAt || "",
+                rank: index + 1,
+                payout: Number(p.payout || 0)
+            }));
+            const payouts = Array.isArray(e.payouts) ? e.payouts : [];
+            const mine = board.find(p => p.studentId === user?.id) || null;
+            const phase = this.localLiveEventPhase(e, nowIso);
+            return {
+                id: e.id,
+                title: e.title || "Live event",
+                description: e.description || "",
+                subject: e.subject || "Technical Drawing",
+                startsAt: e.startsAt || e.starts_at || "",
+                endsAt: e.endsAt || e.ends_at || "",
+                rewardType,
+                rewardPool: Math.max(0, Number(e.rewardPool ?? e.reward_pool ?? 0)),
+                maxAttempts: Math.max(1, Number(e.maxAttempts ?? e.max_attempts ?? 3)),
+                status: e.status || "active",
+                phase,
+                settledAt: e.settledAt || "",
+                createdAt: e.createdAt || "",
+                updatedAt: e.updatedAt || "",
+                participantCount: board.length,
+                leaderboard: board.slice(0, 10),
+                payouts,
+                myEntry: mine ? {
+                    points: mine.points,
+                    attempts: mine.attempts,
+                    rank: mine.rank,
+                    payout: Number((payouts.find(p => p.studentId === user?.id) || {}).amount || 0)
+                } : null
+            };
+        });
+        const order = { live: 0, upcoming: 1, ended: 2, settled: 3, cancelled: 4 };
+        events.sort((a, b) => (order[a.phase] ?? 9) - (order[b.phase] ?? 9) || String(a.startsAt).localeCompare(String(b.startsAt)));
+        return { events, serverNow: nowIso };
+    },
+
+    localLiveEventAction(body) {
+        const user = this.getCurrentUser();
+        if (!user) return { success: false, error: "Please login again." };
+        const action = String(body.action || "");
+        if (action !== "enter") return { success: false, error: "Unknown live event action." };
+        const eventId = String(body.eventId || "");
+        const list = this.localLiveEventsList();
+        const ev = list.find(e => e.id === eventId);
+        if (!ev) return { success: false, error: "Live event not found." };
+        const nowIso = new Date().toISOString();
+        const phase = this.localLiveEventPhase(ev, nowIso);
+        if (phase === "upcoming") return { success: false, error: "This live event has not started yet." };
+        if (phase === "cancelled") return { success: false, error: "This live event was cancelled." };
+        if (phase !== "live") return { success: false, error: "This live event has ended." };
+        if (!Array.isArray(ev.leaderboard)) ev.leaderboard = [];
+        if (!ev.leaderboard.some(p => p.studentId === user.id)) {
+            ev.leaderboard.push({
+                studentId: user.id,
+                name: user.profile?.nickname || user.name || "Student",
+                avatar: user.profile?.avatar || user.avatar || "avatar1",
+                frame: this.getCosmetics(user).frame,
+                title: this.getCosmetics(user).title,
+                points: 0,
+                attempts: 0,
+                joinedAt: nowIso,
+                payout: 0
+            });
+        }
+        ev.leaderboard.forEach((p, index) => { p.rank = index + 1; });
+        ev.participantCount = ev.leaderboard.length;
+        ev.updatedAt = nowIso;
+        this.saveLocalLiveEventsList(list);
+        return {
+            success: true,
+            message: `You're in "${ev.title}"! Up to ${Math.max(1, Number(ev.maxAttempts || 3))} attempts count toward the leaderboard.`,
+            eventId,
+            user: this.getCurrentUser(),
+            ...this.getLocalLiveEventsState()
+        };
+    },
+
+    localSettleLiveEvent(eventId) {
+        const list = this.localLiveEventsList();
+        const ev = list.find(e => e.id === eventId);
+        if (!ev) return { ok: false, error: "Live event not found." };
+        if (ev.status === "cancelled") return { ok: false, error: "This event was cancelled." };
+        if (ev.status === "settled" || ev.settledAt) {
+            return { ok: true, alreadySettled: true, message: "This event was already settled.", ...this.getLocalLiveEventsState() };
+        }
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const endsAt = ev.endsAt || ev.ends_at || "";
+        if (endsAt && nowIso < endsAt) return { ok: false, error: "This event is still running." };
+        const rewardType = ev.rewardType === "coins" || ev.reward_type === "coins" ? "coins" : "diamonds";
+        const pool = Math.max(0, Math.floor(Number(ev.rewardPool ?? ev.reward_pool ?? 0)));
+        const ranked = [...(Array.isArray(ev.leaderboard) ? ev.leaderboard : [])]
+            .filter(p => Number(p.points || 0) > 0)
+            .sort((a, b) => Number(b.points) - Number(a.points) || Number(a.attempts || 0) - Number(b.attempts || 0) || String(a.joinedAt || "").localeCompare(String(b.joinedAt || "")))
+            .slice(0, 3);
+        const splits = ranked.length <= 1 ? [100] : ranked.length === 2 ? [70, 30] : [60, 25, 15];
+        const amounts = ranked.length ? splits.map(pct => Math.floor((pool * pct) / 100)) : [];
+        if (amounts.length) amounts[0] += pool - amounts.reduce((sum, v) => sum + v, 0);
+        const payouts = ranked.map((p, index) => {
+            const amount = amounts[index] || 0;
+            const payout = {
+                studentId: p.studentId,
+                name: p.name || "Student",
+                rank: index + 1,
+                points: Number(p.points || 0),
+                rewardType,
+                amount,
+                createdAt: nowIso
+            };
+            if (amount > 0) this._creditLocalCurrency(p.studentId, rewardType, amount);
+            return payout;
+        });
+        const payoutByStudent = new Map(payouts.map(p => [p.studentId, p.amount]));
+        ev.leaderboard = (ev.leaderboard || []).map(p => ({ ...p, payout: payoutByStudent.get(p.studentId) || 0 }));
+        ev.payouts = payouts;
+        ev.status = "settled";
+        ev.settledAt = nowIso;
+        ev.updatedAt = nowIso;
+        this.saveLocalLiveEventsList(list);
+        const paid = payouts.filter(p => p.amount > 0);
+        const message = paid.length
+            ? `Event settled: ${paid.map(p => `${p.name} +${p.amount} ${rewardType === "coins" ? "coins" : "diamonds"}`).join(", ")}.`
+            : "Event settled. No participants scored, so no rewards were paid.";
+        return { ok: true, message, payouts, rewardType, ...this.getLocalLiveEventsState() };
+    },
+
+    // Applies a locally-saved quiz attempt to a group or live event using the
+    // same rules as /api/score. Returns { groupResult, eventResult }.
+    applyLocalQuizContext(body) {
+        const user = this.getCurrentUser();
+        const results = { groupResult: null, eventResult: null };
+        if (!user || !body) return results;
+        const nowIso = new Date().toISOString();
+        const score = Math.max(0, Math.min(100, Math.round(Number(body.score) || 0)));
+        const points = score + (score >= 100 ? 10 : 0);
+
+        if (body.eventId) {
+            const eventId = String(body.eventId);
+            const fail = error => ({ applied: false, context: "event", eventId, error });
+            const list = this.localLiveEventsList();
+            const ev = list.find(e => e.id === eventId);
+            if (!ev) { results.eventResult = fail("Live event not found."); return results; }
+            const phase = this.localLiveEventPhase(ev, nowIso);
+            if (ev.status === "cancelled") { results.eventResult = fail("This live event was cancelled."); return results; }
+            if (ev.status === "settled" || ev.settledAt) { results.eventResult = fail("This live event has already ended."); return results; }
+            if (phase === "upcoming") { results.eventResult = fail("This live event has not started yet."); return results; }
+            if (phase !== "live") { results.eventResult = fail("This live event has ended."); return results; }
+            if (!Array.isArray(ev.leaderboard)) ev.leaderboard = [];
+            let entry = ev.leaderboard.find(p => p.studentId === user.id);
+            if (!entry) {
+                entry = {
+                    studentId: user.id,
+                    name: user.profile?.nickname || user.name || "Student",
+                    avatar: user.profile?.avatar || user.avatar || "avatar1",
+                    frame: this.getCosmetics(user).frame,
+                    title: this.getCosmetics(user).title,
+                    points: 0,
+                    attempts: 0,
+                    joinedAt: nowIso,
+                    payout: 0
+                };
+                ev.leaderboard.push(entry);
+            }
+            const maxAttempts = Math.max(1, Number(ev.maxAttempts || 3));
+            if (Number(entry.attempts || 0) >= maxAttempts) {
+                results.eventResult = fail(`You have used all ${maxAttempts} attempt${maxAttempts === 1 ? "" : "s"} for this event.`);
+                return results;
+            }
+            entry.points = Number(entry.points || 0) + points;
+            entry.attempts = Number(entry.attempts || 0) + 1;
+            ev.leaderboard.sort((a, b) => Number(b.points || 0) - Number(a.points || 0) || Number(a.attempts || 0) - Number(b.attempts || 0) || String(a.joinedAt || "").localeCompare(String(b.joinedAt || "")));
+            ev.leaderboard.forEach((p, index) => { p.rank = index + 1; });
+            ev.participantCount = ev.leaderboard.length;
+            ev.updatedAt = nowIso;
+            this.saveLocalLiveEventsList(list);
+            results.eventResult = {
+                applied: true,
+                context: "event",
+                eventId,
+                eventTitle: ev.title,
+                score,
+                points,
+                totalPoints: entry.points,
+                attempts: entry.attempts,
+                attemptsLeft: Math.max(0, maxAttempts - entry.attempts),
+                rank: entry.rank || 1,
+                rewardType: ev.rewardType === "coins" ? "coins" : "diamonds",
+                rewardPool: Math.max(0, Number(ev.rewardPool || 0))
+            };
+            return results;
+        }
+
+        if (body.groupId) {
+            const groupId = String(body.groupId);
+            const fail = error => ({ applied: false, context: "group", groupId, error });
+            const store = this.localGroupsStore();
+            const group = store.groups.find(g => g.id === groupId);
+            if (!group) { results.groupResult = fail("Group not found."); return results; }
+            if (group.status !== "active") { results.groupResult = fail("This group is no longer active."); return results; }
+            const member = (group.members || []).find(m => m.studentId === user.id);
+            if (!member) { results.groupResult = fail("Join this group before playing its challenges."); return results; }
+            if (group.seasonEndsAt && nowIso >= group.seasonEndsAt) {
+                results.groupResult = fail("This season has ended. Ask the owner to settle the prize pool and start a new season.");
+                return results;
+            }
+            member.points = Number(member.points || 0) + points;
+            member.attempts = Number(member.attempts || 0) + 1;
+            group.totalPoints = Number(group.totalPoints || 0) + points;
+            group.updatedAt = nowIso;
+            const ranked = [...(group.members || [])].sort((a, b) => Number(b.points || 0) - Number(a.points || 0) || Number(a.attempts || 0) - Number(b.attempts || 0) || String(a.joinedAt || "").localeCompare(String(b.joinedAt || "")));
+            results.groupResult = {
+                applied: true,
+                context: "group",
+                groupId,
+                groupName: group.name,
+                score,
+                points,
+                totalPoints: member.points,
+                attempts: member.attempts,
+                rank: ranked.findIndex(m => m.studentId === user.id) + 1
+            };
+            this.saveLocalGroupsStore(store);
+        }
+        return results;
     }
 };

@@ -21,6 +21,45 @@ export const FEATURE_PRICES = Object.freeze({
   streak_shield: Object.freeze({ 50: 7, 150: 30 }),
   premium_themes: Object.freeze({ 100: 30, 250: 90, 500: 365 })
 });
+// Diamond-funded cosmetics (avatar frames and profile titles). Prices are in
+// diamonds ("gems"). Keep identical to TM_COSMETIC_CATALOG in js/storage.js.
+export const COSMETIC_CATALOG = Object.freeze({
+  frame_bronze: Object.freeze({ id: "frame_bronze", type: "frame", name: "Bronze Frame", price: 30 }),
+  frame_silver: Object.freeze({ id: "frame_silver", type: "frame", name: "Silver Frame", price: 60 }),
+  frame_gold: Object.freeze({ id: "frame_gold", type: "frame", name: "Gold Frame", price: 120 }),
+  frame_neon: Object.freeze({ id: "frame_neon", type: "frame", name: "Neon Frame", price: 180 }),
+  frame_flame: Object.freeze({ id: "frame_flame", type: "frame", name: "Flame Frame", price: 240 }),
+  frame_galaxy: Object.freeze({ id: "frame_galaxy", type: "frame", name: "Galaxy Frame", price: 320 }),
+  title_scholar: Object.freeze({ id: "title_scholar", type: "title", name: "Scholar", price: 20 }),
+  title_quiz_master: Object.freeze({ id: "title_quiz_master", type: "title", name: "Quiz Master", price: 50 }),
+  title_td_pro: Object.freeze({ id: "title_td_pro", type: "title", name: "TD Pro", price: 80 }),
+  title_streak_legend: Object.freeze({ id: "title_streak_legend", type: "title", name: "Streak Legend", price: 100 }),
+  title_monster: Object.freeze({ id: "title_monster", type: "title", name: "Tech Monster", price: 180 })
+});
+export function normalizeCosmetics(value) {
+  const source = typeof value === "string" ? parseJson(value, {}) : value;
+  const data = source && typeof source === "object" && !Array.isArray(source) ? source : {};
+  const owned = [...new Set((Array.isArray(data.owned) ? data.owned : []).map(id => String(id || "").trim()).filter(id => COSMETIC_CATALOG[id]))];
+  const frameItem = COSMETIC_CATALOG[data.frame];
+  const titleItem = COSMETIC_CATALOG[data.title];
+  return {
+    owned,
+    frame: frameItem && frameItem.type === "frame" && owned.includes(frameItem.id) ? frameItem.id : "",
+    title: titleItem && titleItem.type === "title" && owned.includes(titleItem.id) ? titleItem.id : ""
+  };
+}
+
+// Study groups + admin live events constants (server-owned costs and payouts).
+export const GROUP_COSTS = Object.freeze({ create: 100, invite: 15, makePublic: 50, entryFee: 25 });
+export const GROUP_SEASON_DAYS = 14;
+export const GROUP_MAX_MEMBERS = 30;
+export const LIVE_EVENT_REWARD_TYPES = Object.freeze(["diamonds", "coins"]);
+// Share of the prize pool paid to the top 1 / 2 / 3 scorers (percent).
+export function payoutSplitsFor(count) {
+  if (count <= 1) return [100];
+  if (count === 2) return [70, 30];
+  return [60, 25, 15];
+}
 export function levelRewardCoins(nextLevel) {
   return Math.round(75 * Number(nextLevel || 0));
 }
@@ -232,7 +271,7 @@ export function publicUser(row) {
     if (profile.avatar === "custom-photo") profile.avatar = "avatar1";
   }
   if (!canUseAvatar(row, profile.avatar || row.avatar || "avatar1", profile)) profile.avatar = "avatar1";
-  return { id: row.id, username: row.username || usernameFrom(row.name), name: cleanDisplay(row.name, 80), class: row.student_class || "General", xp: row.xp || 0, level: levelFromXP(row.xp || 0), bestScore: row.best_score || 0, totalQuizzes: row.total_quizzes || 0, avatar: profile.avatar || row.avatar || "avatar1", profile, streak: row.streak || 0, dailyQuizCount: row.daily_quiz_count || 0, lastPlayedDate: row.last_played_date || "", badges: parseJson(row.badges, []), topicStats: parseJson(row.topic_stats, {}), coins: Math.max(0, Math.floor(Number(row.coins || 0))), featureUnlocks: normalizeFeatureUnlocks(row.feature_unlocks), allowedSubjects: normalizeAllowedSubjects(row.allowed_subjects), createdAt: row.created_at || "", updatedAt: row.updated_at || "" };
+  return { id: row.id, username: row.username || usernameFrom(row.name), name: cleanDisplay(row.name, 80), class: row.student_class || "General", xp: row.xp || 0, level: levelFromXP(row.xp || 0), bestScore: row.best_score || 0, totalQuizzes: row.total_quizzes || 0, avatar: profile.avatar || row.avatar || "avatar1", profile, streak: row.streak || 0, dailyQuizCount: row.daily_quiz_count || 0, lastPlayedDate: row.last_played_date || "", badges: parseJson(row.badges, []), topicStats: parseJson(row.topic_stats, {}), coins: Math.max(0, Math.floor(Number(row.coins || 0))), diamonds: Math.max(0, Math.floor(Number(row.diamonds || 0))), featureUnlocks: normalizeFeatureUnlocks(row.feature_unlocks), cosmetics: normalizeCosmetics(row.cosmetics), allowedSubjects: normalizeAllowedSubjects(row.allowed_subjects), createdAt: row.created_at || "", updatedAt: row.updated_at || "" };
 }
 export function publicStaff(row) { return { id: row.id, role: row.role, name: cleanDisplay(row.name, 80), username: cleanDisplay(row.username, 50), subject: cleanDisplay(row.subject || "All Subjects", 80) }; }
 export function canUseUltimate(user) { return Number(user.best_score || user.bestScore || 0) >= 95 || levelFromXP(user.xp || 0) >= 10 || Number(user.level || 1) >= 10; }

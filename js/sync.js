@@ -74,7 +74,7 @@ window.Sync = {
                         localStorage.setItem("tm_sessionToken", curToken);
                     }
                     if (data.user) this.storeSyncedUser(data.user);
-                } else if (data.user && (item.path === "/score" || item.path === "/profile" || item.path === "/economy" || item.path === "/challenges")) {
+                } else if (data.user && (item.path === "/score" || item.path === "/profile" || item.path === "/economy" || item.path === "/challenges" || item.path === "/groups" || item.path === "/live-events")) {
                     // Keep the device copy matching the server after replaying
                     // offline progress, so later online reads stay consistent.
                     this.storeSyncedUser(data.user);

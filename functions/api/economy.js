@@ -6,9 +6,12 @@ import {
   levelFromXP,
   levelRewardCoins,
   normalizeFeatureUnlocks,
+  normalizeCosmetics,
   FEATURE_PRICES,
+  COSMETIC_CATALOG,
   DAY_MS
 } from "./_utils.js";
+import { ensureGroupsEventsSchema } from "./_groups_events.js";
 
 // Coins a player could legitimately have earned from level rewards alone.
 // Migration uses this as a ceiling so a forged local balance cannot mint
@@ -38,11 +41,15 @@ export async function onRequestOptions() {
 
 export async function onRequestGet({ request, env }) {
   try {
+    await ensureGroupsEventsSchema(env);
     const user = await getUserFromToken(env, request);
     if (!user) return json({ error: "Please login again." }, 401);
     return json({
       coins: Math.max(0, Number(user.coins || 0)),
-      featureUnlocks: normalizeFeatureUnlocks(user.feature_unlocks)
+      diamonds: Math.max(0, Number(user.diamonds || 0)),
+      featureUnlocks: normalizeFeatureUnlocks(user.feature_unlocks),
+      cosmetics: normalizeCosmetics(user.cosmetics),
+      catalog: COSMETIC_CATALOG
     });
   } catch (_) {
     return json({ error: "Could not load coin balance." }, 500);
@@ -51,6 +58,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
+    await ensureGroupsEventsSchema(env);
     const user = await getUserFromToken(env, request);
     if (!user) return json({ error: "Please login again." }, 401);
 
@@ -82,6 +90,69 @@ export async function onRequestPost({ request, env }) {
         user: publicUser(updated),
         migrated: Boolean(result.meta && result.meta.changes)
       });
+    }
+
+    // ---- Diamond cosmetic shop ----
+    if (action === "buy_cosmetic") {
+      const cosmeticId = String(body.cosmeticId || "").trim().slice(0, 40);
+      const item = COSMETIC_CATALOG[cosmeticId];
+      if (!item) return json({ error: "Unknown cosmetic item." }, 400);
+      const current = normalizeCosmetics(user.cosmetics);
+      if (current.owned.includes(cosmeticId)) {
+        return json({ error: "You already own this item." }, 400);
+      }
+      const price = Number(item.price);
+      if (Number(user.diamonds || 0) < price) {
+        return json({ error: "Not enough diamonds." }, 400);
+      }
+      const next = normalizeCosmetics({
+        owned: [...current.owned, cosmeticId],
+        frame: item.type === "frame" ? cosmeticId : current.frame,
+        title: item.type === "title" ? cosmeticId : current.title
+      });
+      const update = await env.DB.prepare(
+        `UPDATE students
+         SET diamonds = diamonds - ?, cosmetics = ?, updated_at = datetime('now')
+         WHERE id = ? AND diamonds >= ?`
+      ).bind(price, JSON.stringify(next), user.id, price).run();
+      if (!update.meta || !update.meta.changes) {
+        return json({ error: "Not enough diamonds." }, 400);
+      }
+      const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
+      return json({ success: true, cosmeticId, item, user: publicUser(updated) });
+    }
+
+    if (action === "equip_cosmetic") {
+      const cosmeticId = String(body.cosmeticId || "").trim().slice(0, 40);
+      const current = normalizeCosmetics(user.cosmetics);
+      let next;
+      if (!cosmeticId) {
+        const slot = String(body.slot || "").trim();
+        if (slot !== "frame" && slot !== "title") {
+          return json({ error: "Choose a frame or title to remove." }, 400);
+        }
+        next = normalizeCosmetics({
+          owned: current.owned,
+          frame: slot === "frame" ? "" : current.frame,
+          title: slot === "title" ? "" : current.title
+        });
+      } else {
+        const item = COSMETIC_CATALOG[cosmeticId];
+        if (!item) return json({ error: "Unknown cosmetic item." }, 400);
+        if (!current.owned.includes(cosmeticId)) {
+          return json({ error: "Buy this item before equipping it." }, 400);
+        }
+        next = normalizeCosmetics({
+          owned: current.owned,
+          frame: item.type === "frame" ? cosmeticId : current.frame,
+          title: item.type === "title" ? cosmeticId : current.title
+        });
+      }
+      await env.DB.prepare(
+        "UPDATE students SET cosmetics = ?, updated_at = datetime('now') WHERE id = ?"
+      ).bind(JSON.stringify(next), user.id).run();
+      const updated = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(user.id).first();
+      return json({ success: true, user: publicUser(updated) });
     }
 
     if (action !== "unlock") return json({ error: "Unknown economy action." }, 400);

@@ -195,8 +195,24 @@ const API = {
                 const user = typeof Storage !== "undefined" ? Storage.getCurrentUser() : null;
                 return {
                     coins: Number(user?.coins || 0),
-                    featureUnlocks: user?.featureUnlocks || {}
+                    diamonds: Number(user?.diamonds || 0),
+                    featureUnlocks: user?.featureUnlocks || {},
+                    cosmetics: user?.cosmetics || { owned: [], frame: "", title: "" }
                 };
+            }
+            if (cleanPath === "/groups") {
+                if (typeof Storage !== "undefined" && Storage.getLocalGroupsState) {
+                    const user = Storage.getCurrentUser();
+                    return { user, ...Storage.getLocalGroupsState() };
+                }
+                return { groups: [], invites: [] };
+            }
+            if (cleanPath === "/live-events") {
+                if (typeof Storage !== "undefined" && Storage.getLocalLiveEventsState) {
+                    const user = Storage.getCurrentUser();
+                    return { user, ...Storage.getLocalLiveEventsState() };
+                }
+                return { events: [] };
             }
             if (cleanPath === "/challenges") {
                 if (typeof TMChallenges !== "undefined" && TMChallenges.localState) return TMChallenges.localState();
@@ -231,13 +247,19 @@ const API = {
                     const reward = (typeof TMChallenges !== "undefined" && TMChallenges.getLastReward)
                         ? TMChallenges.getLastReward()
                         : null;
+                    const contextResults = Storage.applyLocalQuizContext
+                        ? Storage.applyLocalQuizContext(body)
+                        : { groupResult: null, eventResult: null };
+                    const refreshed = Storage.getCurrentUser() || user;
                     return {
                         success: true,
                         local: true,
-                        user,
+                        user: refreshed,
                         xpGained: Number(reward?.xpGained ?? body.score ?? 0),
                         boosted: Boolean(reward?.boosted),
-                        challengeProgress: Array.isArray(reward?.challenges) ? reward.challenges : []
+                        challengeProgress: Array.isArray(reward?.challenges) ? reward.challenges : [],
+                        groupResult: contextResults.groupResult || null,
+                        eventResult: contextResults.eventResult || null
                     };
                 }
                 return { success: true, local: true };
@@ -265,7 +287,27 @@ const API = {
                         ? { success: true, local: true, days: result.days, expiry: result.expiry, user: result.user }
                         : result;
                 }
+                if (body?.action === "buy_cosmetic") {
+                    const result = Storage.buyCosmeticLocal(body.cosmeticId);
+                    return result.success ? { ...result, local: true } : result;
+                }
+                if (body?.action === "equip_cosmetic") {
+                    const result = Storage.equipCosmeticLocal(body.cosmeticId, body.slot);
+                    return result.success ? { ...result, local: true } : result;
+                }
                 return { success: false, error: "Unknown economy action." };
+            }
+            if (cleanPath === "/groups") {
+                if (typeof Storage === "undefined" || !Storage.localGroupAction) {
+                    return { success: false, error: "Groups unavailable on this device." };
+                }
+                return Storage.localGroupAction(body || {});
+            }
+            if (cleanPath === "/live-events") {
+                if (typeof Storage === "undefined" || !Storage.localLiveEventAction) {
+                    return { success: false, error: "Live events unavailable on this device." };
+                }
+                return Storage.localLiveEventAction(body || {});
             }
             if (cleanPath === "/assignments") {
                 // Save assignment submission locally
@@ -383,6 +425,8 @@ const API = {
             xp: 0,
             level: 1,
             coins: 0,
+            diamonds: 0,
+            cosmetics: { owned: [], frame: "", title: "" },
             bestScore: 0,
             totalQuizzes: 0,
             streak: 0,
@@ -423,10 +467,27 @@ const API = {
     async login(name, studentClass, password) {
         return this.request("/login", { method: "POST", body: JSON.stringify({ name, username: name, studentClass, password }) });
     },
-    async saveScore(score, topicResults = [], subject = "", attemptedAt = Date.now()) {
-        return this.request("/score", { method: "POST", body: JSON.stringify({ score, topicResults, subject, attemptedAt }) });
+    async saveScore(score, topicResults = [], subject = "", attemptedAt = Date.now(), context = {}) {
+        const payload = { score, topicResults, subject, attemptedAt };
+        if (context && context.groupId) payload.groupId = String(context.groupId);
+        if (context && context.eventId) payload.eventId = String(context.eventId);
+        return this.request("/score", { method: "POST", body: JSON.stringify(payload) });
     },
     async economy() { return this.request("/economy"); },
+    async buyCosmetic(cosmeticId) {
+        return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "buy_cosmetic", cosmeticId }) });
+    },
+    async equipCosmetic(cosmeticId, slot = "") {
+        return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "equip_cosmetic", cosmeticId, slot }) });
+    },
+    async groups() { return this.request("/groups"); },
+    async groupAction(action, payload = {}) {
+        return this.request("/groups", { method: "POST", body: JSON.stringify({ action, ...(payload || {}) }) });
+    },
+    async liveEvents() { return this.request("/live-events"); },
+    async enterLiveEvent(eventId) {
+        return this.request("/live-events", { method: "POST", body: JSON.stringify({ action: "enter", eventId }) });
+    },
     async unlockFeature(featureId, coins) {
         return this.request("/economy", { method: "POST", body: JSON.stringify({ action: "unlock", featureId, coins }) });
     },
@@ -483,6 +544,9 @@ const API = {
     },
     async adminEvents(method = "GET", body = null) {
         return this.request("/admin/events", { method, staff: true, ...(body ? { body: JSON.stringify(body) } : {}) });
+    },
+    async adminLiveEvents(method = "GET", body = null) {
+        return this.request("/admin/live-events", { method, staff: true, ...(body ? { body: JSON.stringify(body) } : {}) });
     },
     async adminAssignments(method = "GET", body = null) {
         return this.request("/admin/assignments", { method, staff: true, ...(body ? { body: JSON.stringify(body) } : {}) });

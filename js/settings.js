@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderAvatarPicker();
     renderThemePicker();
     hydrateForm(settingsUser);
+    renderCosmeticShop();
     renderDeviceAccounts();
 
     document.getElementById("profilePhoto").addEventListener("change", handlePhotoUpload);
@@ -224,6 +225,120 @@ function renderPremiumThemePanel(open = premiumPanelOpen) {
         });
         options.appendChild(btn);
     });
+}
+
+/* ============================================================
+   COSMETIC SHOP — spend diamonds on avatar frames & titles
+   ============================================================ */
+function renderCosmeticShop() {
+    const frameGrid = document.getElementById("frameShopGrid");
+    const titleGrid = document.getElementById("titleShopGrid");
+    if (!frameGrid || !titleGrid) return;
+    const user = Storage.getCurrentUser() || settingsUser;
+    settingsUser = user;
+    const esc = Storage.escapeHTML;
+    const diamonds = Number(user?.diamonds || 0);
+    const coins = Number(user?.coins || 0);
+    const diamondsEl = document.getElementById("shopDiamonds");
+    if (diamondsEl) diamondsEl.textContent = String(diamonds);
+    const coinsEl = document.getElementById("shopCoins");
+    if (coinsEl) coinsEl.textContent = String(coins);
+    const cosmetics = Storage.getCosmetics(user);
+    const equippedTitle = Storage.getEquippedTitle(user);
+
+    const buildItem = (item) => {
+        const owned = cosmetics.owned.includes(item.id);
+        const equipped = item.type === "frame" ? cosmetics.frame === item.id : cosmetics.title === item.id;
+        const card = document.createElement("div");
+        card.className = `cosmetic-card ${owned ? "is-owned" : ""} ${equipped ? "is-equipped" : ""}`;
+        card.dataset.cosmetic = item.id;
+
+        const preview = document.createElement("div");
+        preview.className = "cosmetic-preview";
+        if (item.type === "frame") {
+            preview.innerHTML = `<span class="cosmetic-frame-demo avatar-bubble" data-frame="${esc(item.id)}">TM</span>`;
+        } else {
+            preview.innerHTML = `<span class="tm-cosmetic-title">${esc(item.name)}</span>`;
+        }
+
+        const info = document.createElement("div");
+        info.className = "cosmetic-info";
+        info.innerHTML = `<strong>${esc(item.name)}</strong><span class="cosmetic-price">${owned ? "Owned" : `💎 ${Number(item.price)}`}</span>`;
+
+        const actions = document.createElement("div");
+        actions.className = "cosmetic-actions";
+        const msg = document.getElementById("cosmeticShopMessage");
+        const say = (text, isError) => {
+            if (!msg) return;
+            msg.className = `small mb-2 ${isError ? "text-danger" : "text-success"}`;
+            msg.textContent = text;
+        };
+
+        if (!owned) {
+            const affordable = diamonds >= Number(item.price);
+            const buyBtn = document.createElement("button");
+            buyBtn.type = "button";
+            buyBtn.className = "glass-btn nav-action cosmetic-btn";
+            buyBtn.innerHTML = `Buy <span>💎 ${Number(item.price)}</span>`;
+            buyBtn.disabled = !affordable;
+            buyBtn.title = affordable ? `Buy ${item.name} for ${item.price} diamonds` : `Need ${Number(item.price) - diamonds} more diamonds`;
+            buyBtn.addEventListener("click", async () => {
+                buyBtn.disabled = true;
+                buyBtn.textContent = "Buying…";
+                const res = await Storage.buyCosmetic(item.id);
+                if (res && res.success) {
+                    settingsUser = Storage.getCurrentUser() || settingsUser;
+                    say(`${item.name} unlocked and equipped! ${res.diamondsRemaining ?? Storage.getDiamonds()} gems left.`, false);
+                } else {
+                    say((res && res.error) || "Could not buy this item.", true);
+                }
+                renderCosmeticShop();
+            });
+            actions.appendChild(buyBtn);
+        } else if (equipped) {
+            const offBtn = document.createElement("button");
+            offBtn.type = "button";
+            offBtn.className = "secondary-btn nav-action cosmetic-btn";
+            offBtn.textContent = "Unequip";
+            offBtn.addEventListener("click", async () => {
+                const res = await Storage.equipCosmetic("", item.type);
+                settingsUser = Storage.getCurrentUser() || settingsUser;
+                if (res && res.success) say(`${item.name} unequipped.`, false);
+                else say((res && res.error) || "Could not update cosmetics.", true);
+                renderCosmeticShop();
+            });
+            actions.appendChild(offBtn);
+        } else {
+            const equipBtn = document.createElement("button");
+            equipBtn.type = "button";
+            equipBtn.className = "glass-btn nav-action cosmetic-btn";
+            equipBtn.textContent = "Equip";
+            equipBtn.addEventListener("click", async () => {
+                const res = await Storage.equipCosmetic(item.id);
+                settingsUser = Storage.getCurrentUser() || settingsUser;
+                if (res && res.success) say(`${item.name} equipped.`, false);
+                else say((res && res.error) || "Could not update cosmetics.", true);
+                renderCosmeticShop();
+            });
+            actions.appendChild(equipBtn);
+        }
+
+        card.append(preview, info, actions);
+        return card;
+    };
+
+    frameGrid.innerHTML = "";
+    titleGrid.innerHTML = "";
+    Storage.cosmeticList().forEach(item => {
+        (item.type === "frame" ? frameGrid : titleGrid).appendChild(buildItem(item));
+    });
+    if (equippedTitle) {
+        const msg = document.getElementById("cosmeticShopMessage");
+        if (msg && !msg.textContent) {
+            msg.className = "small mb-2 text-muted";
+            msg.textContent = `Currently equipped title: ${equippedTitle}`;
+        }
+    }
 }
 
 function resizeImage(file, maxSize = 420, quality = 0.82) {

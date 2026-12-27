@@ -38,6 +38,7 @@
                 { id: "questions", icon: "❓", label: "Questions", subtitle: "Build and curate the question bank." },
                 { id: "notes", icon: "📝", label: "Notes", subtitle: "Publish study notes to the student Library." },
                 { id: "events", icon: "📅", label: "Events", subtitle: "Schedule test weeks, exams, competitions and announcements." },
+                { id: "live-events", icon: "⚡", label: "Live Events", subtitle: "Create timed events that pay diamonds or coins from a prize pool.", adminOnly: true },
                 { id: "assignments", icon: "🗂", label: "Assignments", subtitle: "Give work and review student submissions." }
             ]
         },
@@ -80,7 +81,7 @@
         currentSection: "overview",
         loading: false,
         sessionExpired: false,
-        editing: { question: "", note: "", event: "", assignment: "", teacher: "" },
+        editing: { question: "", note: "", event: "", liveEvent: "", assignment: "", teacher: "" },
         filters: defaultFilters(),
         accessSelectedId: "",
         studentsTotal: 0,
@@ -93,6 +94,7 @@
     let questionsCache = [];
     let notesCache = [];
     let eventsCache = [];
+    let liveEventsCache = [];
     let assignmentsCache = [];
     let studentsCache = [];
     let approvalsCache = [];
@@ -636,10 +638,11 @@
         questionsCache = [];
         notesCache = [];
         eventsCache = [];
+        liveEventsCache = [];
         assignmentsCache = [];
         studentsCache = [];
         approvalsCache = [];
-        state.editing = { question: "", note: "", event: "", assignment: "", teacher: "" };
+        state.editing = { question: "", note: "", event: "", liveEvent: "", assignment: "", teacher: "" };
         state.filters = defaultFilters();
         state.accessSelectedId = "";
         state.studentsTotal = 0;
@@ -822,6 +825,11 @@
             case "questions": renderQuestions(); break;
             case "notes": renderNotes(); break;
             case "events": renderEvents(); break;
+            case "live-events": {
+                if (!state.editing.liveEvent) setDefaultLiveEventTimes();
+                renderLiveEvents();
+                break;
+            }
             case "assignments": renderAssignments(); break;
             case "certificates": renderCertificateControls(); renderApprovals(); break;
             case "students": renderStudentsSection(); break;
@@ -1048,6 +1056,19 @@
         }
     }
 
+    async function loadAdminLiveEvents() {
+        if (!state.isAdmin) { liveEventsCache = []; return; }
+        const res = await tryRequest(API.adminLiveEvents());
+        if (res.ok) {
+            liveEventsCache = (Array.isArray(res.data?.events) ? res.data.events : []).map(normalizeAdminLiveEvent);
+            state.sources.liveEvents = "cloud";
+        } else if (!res.auth) {
+            const local = (Storage.localLiveEventsList ? Storage.localLiveEventsList() : []);
+            liveEventsCache = (Array.isArray(local) ? local : []).map(normalizeAdminLiveEvent);
+            state.sources.liveEvents = "local";
+        }
+    }
+
     async function loadAssignments() {
         const res = await tryRequest(API.adminAssignments());
         if (res.ok) {
@@ -1066,7 +1087,7 @@
         state.loading = true;
         try {
             const tasks = [loadSubjects(), loadConfig(), loadQuestions(), loadNotes(), loadEvents(), loadAssignments()];
-            if (state.isAdmin) tasks.push(loadTeachers(), loadStudents(), loadApprovals());
+            if (state.isAdmin) tasks.push(loadTeachers(), loadStudents(), loadApprovals(), loadAdminLiveEvents());
             await Promise.allSettled(tasks);
         } finally {
             state.loading = false;
@@ -1080,6 +1101,7 @@
         renderQuestions();
         renderNotes();
         renderEvents();
+        renderLiveEvents();
         renderAssignments();
         renderCertificateControls();
         renderApprovals();
@@ -1173,7 +1195,7 @@
     }
 
     function fillSubjectSelects() {
-        const ids = ["teacherSubject", "questionSubject", "noteSubject", "certificateSubject", "eventSubject", "assignmentSubject", ...Object.keys(FILTER_SUBJECT_KEYS)];
+        const ids = ["teacherSubject", "questionSubject", "noteSubject", "certificateSubject", "eventSubject", "liveEventSubject", "assignmentSubject", ...Object.keys(FILTER_SUBJECT_KEYS)];
         ids.forEach(id => {
             const select = $(id);
             if (!select) return;
@@ -1305,6 +1327,7 @@
         quick += quickActionHtml({ icon: "📅", label: "Publish event", goto: "events", focus: "eventTitle" });
         quick += quickActionHtml({ icon: "🗂", label: "Give assignment", goto: "assignments", focus: "assignmentTitle" });
         if (state.isAdmin) {
+            quick += quickActionHtml({ icon: "⚡", label: "Create live event", goto: "live-events", focus: "liveEventTitle" });
             quick += quickActionHtml({ icon: "🎓", label: "Manage students", goto: "students" });
             quick += quickActionHtml({ icon: "🏅", label: "Approve certificate", goto: "certificates" });
             quick += quickActionHtml({ icon: "👥", label: "Add teacher", goto: "staff", focus: "teacherName" });
@@ -2456,6 +2479,361 @@
         renderListFooter($("eventListFooter"), paged, "event", page => { f.page = page; renderEvents(); });
     }
 
+    /* ---------- Live Events (admin-created timed events with diamond/coin prizes) ---------- */
+
+    function normalizeAdminLiveEvent(ev) {
+        return {
+            id: ev?.id || uid(),
+            title: ev?.title || "",
+            description: ev?.description || "",
+            subject: ev?.subject || "Technical Drawing",
+            startsAt: ev?.startsAt || ev?.starts_at || "",
+            endsAt: ev?.endsAt || ev?.ends_at || "",
+            rewardType: (ev?.rewardType || ev?.reward_type) === "coins" ? "coins" : "diamonds",
+            rewardPool: Math.max(0, Math.floor(Number(ev?.rewardPool ?? ev?.reward_pool ?? 0))),
+            maxAttempts: Math.max(1, Math.floor(Number(ev?.maxAttempts ?? ev?.max_attempts ?? 3))),
+            status: ev?.status || "active",
+            settledAt: ev?.settledAt || ev?.settled_at || "",
+            createdBy: ev?.createdBy || ev?.created_by || "",
+            createdAt: ev?.createdAt || ev?.created_at || "",
+            updatedAt: ev?.updatedAt || ev?.updated_at || "",
+            participantCount: Number(ev?.participantCount || (Array.isArray(ev?.leaderboard) ? ev.leaderboard.length : 0)),
+            leaderboard: Array.isArray(ev?.leaderboard) ? ev.leaderboard : [],
+            payouts: Array.isArray(ev?.payouts) ? ev.payouts : []
+        };
+    }
+
+    function liveEventPhase(ev) {
+        if (!ev) return "ended";
+        if (ev.status === "cancelled") return "cancelled";
+        if (ev.status === "settled" || ev.settledAt) return "settled";
+        const now = Date.now();
+        const starts = dateValue(ev.startsAt);
+        const ends = dateValue(ev.endsAt);
+        if (starts && now < starts) return "upcoming";
+        if (ends && now < ends) return "live";
+        return "ended";
+    }
+
+    const LIVE_EVENT_PHASE_LABELS = {
+        live: "Live now",
+        upcoming: "Upcoming",
+        ended: "Ended — awaiting payout",
+        settled: "Settled",
+        cancelled: "Cancelled"
+    };
+
+    function toDateTimeLocalValue(iso) {
+        if (!iso) return "";
+        const d = parseDate(iso);
+        if (!d) return "";
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function fromDateTimeLocalValue(value) {
+        if (!value) return "";
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toISOString();
+    }
+
+    function setDefaultLiveEventTimes() {
+        const startsInput = $("liveEventStartsAt");
+        const endsInput = $("liveEventEndsAt");
+        if (!startsInput || !endsInput) return;
+        if (startsInput.value && endsInput.value) return;
+        const start = new Date(Date.now() + 5 * 60 * 1000);
+        start.setSeconds(0, 0);
+        start.setMinutes(Math.ceil(start.getMinutes() / 5) * 5);
+        const end = new Date(start.getTime() + 60 * 60 * 1000);
+        startsInput.value = toDateTimeLocalValue(start.toISOString());
+        endsInput.value = toDateTimeLocalValue(end.toISOString());
+    }
+
+    function collectLiveEvent() {
+        return {
+            title: $("liveEventTitle").value.trim(),
+            subject: $("liveEventSubject").value || "Technical Drawing",
+            description: $("liveEventDescription").value.trim(),
+            rewardType: $("liveEventRewardType").value === "coins" ? "coins" : "diamonds",
+            rewardPool: clampInt($("liveEventRewardPool").value, 0, 1000000, 50),
+            maxAttempts: clampInt($("liveEventMaxAttempts").value, 1, 20, 3),
+            startsAt: fromDateTimeLocalValue($("liveEventStartsAt").value),
+            endsAt: fromDateTimeLocalValue($("liveEventEndsAt").value)
+        };
+    }
+
+    function saveLocalAdminLiveEvent(data, editingId) {
+        // Offline / device-mode fallback: update the localStorage mirror that
+        // Storage.getLocalLiveEventsState reads for students on this device.
+        const list = Storage.localLiveEventsList ? Storage.localLiveEventsList() : [];
+        const nowIso = new Date().toISOString();
+        if (editingId) {
+            const index = list.findIndex(ev => ev.id === editingId);
+            if (index >= 0) list[index] = { ...list[index], ...data, id: editingId, updatedAt: nowIso };
+        } else {
+            list.unshift({
+                id: uid(),
+                ...data,
+                status: "active",
+                settledAt: "",
+                leaderboard: [],
+                payouts: [],
+                createdAt: nowIso,
+                updatedAt: nowIso
+            });
+        }
+        if (Storage.saveLocalLiveEventsList) Storage.saveLocalLiveEventsList(list);
+    }
+
+    async function saveLiveEvent(event) {
+        event.preventDefault();
+        const btn = $("liveEventSubmitBtn");
+        if (btn && btn.classList.contains("is-busy")) return;
+        const data = collectLiveEvent();
+        if (!data.title) { showToast("Please add a live event title.", "warning"); return; }
+        if (!data.startsAt || !data.endsAt) { showToast("Choose a valid start and end date/time.", "warning"); return; }
+        if (new Date(data.endsAt).getTime() <= new Date(data.startsAt).getTime()) {
+            showToast("The end time must be after the start time.", "warning");
+            return;
+        }
+        const editingId = state.editing.liveEvent;
+        setBtnBusy(btn, true);
+        let res;
+        try {
+            res = await writeRequest(editingId
+                ? API.adminLiveEvents("PUT", { id: editingId, event: data })
+                : API.adminLiveEvents("POST", { action: "create", event: data }));
+        } finally {
+            if (state.active && btn) setBtnBusy(btn, false);
+        }
+        if (!state.active) return;
+        if (res.clientError) {
+            showToast(describeError(res.error, "Could not save the live event."), "error");
+            return;
+        }
+        const savedLocally = !res.ok;
+        if (!savedLocally && Array.isArray(res.data?.events)) {
+            liveEventsCache = res.data.events.map(normalizeAdminLiveEvent);
+            state.sources.liveEvents = "cloud";
+        } else {
+            saveLocalAdminLiveEvent(data, editingId);
+            const local = Storage.localLiveEventsList ? Storage.localLiveEventsList() : [];
+            liveEventsCache = (Array.isArray(local) ? local : []).map(normalizeAdminLiveEvent);
+            state.sources.liveEvents = "local";
+        }
+        const serverMessage = res.data?.message;
+        resetLiveEventForm(true);
+        renderLiveEvents();
+        renderOverview();
+        showToast(
+            savedLocally
+                ? (editingId ? "Live event updated on this device and queued for sync." : "Live event created on this device and queued for sync.")
+                : (serverMessage || (editingId ? "Live event updated." : "Live event created.")),
+            savedLocally ? "warning" : "success"
+        );
+    }
+
+    function loadLiveEventIntoForm(item) {
+        state.editing.liveEvent = item.id;
+        fillSubjectSelects();
+        ensureSelectValue($("liveEventSubject"), item.subject || "Technical Drawing");
+        $("liveEventTitle").value = item.title || "";
+        $("liveEventRewardType").value = item.rewardType === "coins" ? "coins" : "diamonds";
+        $("liveEventRewardPool").value = String(Number(item.rewardPool || 0));
+        $("liveEventMaxAttempts").value = String(Number(item.maxAttempts || 3));
+        $("liveEventStartsAt").value = toDateTimeLocalValue(item.startsAt);
+        $("liveEventEndsAt").value = toDateTimeLocalValue(item.endsAt);
+        $("liveEventDescription").value = item.description || "";
+        $("liveEventFormTitle").textContent = "Edit live event";
+        $("liveEventSubmitBtn").textContent = "Save Changes";
+        $("cancelLiveEventEdit").hidden = false;
+        renderLiveEvents();
+        const form = $("liveEventForm");
+        const card = form ? form.closest(".admin-card") : null;
+        if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ behavior: "smooth", block: "start" });
+        try { $("liveEventTitle").focus({ preventScroll: true }); } catch (_) {}
+    }
+
+    function resetLiveEventForm(skipRender = false) {
+        state.editing.liveEvent = "";
+        const form = $("liveEventForm");
+        if (form) form.reset();
+        fillSubjectSelects();
+        ensureSelectValue($("liveEventSubject"), defaultFormSubject());
+        const typeSelect = $("liveEventRewardType");
+        if (typeSelect) typeSelect.value = "diamonds";
+        const pool = $("liveEventRewardPool");
+        if (pool) pool.value = "50";
+        const attempts = $("liveEventMaxAttempts");
+        if (attempts) attempts.value = "3";
+        setDefaultLiveEventTimes();
+        const title = $("liveEventFormTitle");
+        if (title) title.textContent = "Create a live event";
+        const submit = $("liveEventSubmitBtn");
+        if (submit) submit.textContent = "Create Live Event";
+        const cancel = $("cancelLiveEventEdit");
+        if (cancel) cancel.hidden = true;
+        if (!skipRender) renderLiveEvents();
+    }
+
+    async function settleLiveEventAdmin(item, btn) {
+        const ok = await confirmDialog({
+            title: "Settle this live event?",
+            message: `Pay the ${item.rewardPool} ${item.rewardType === "coins" ? "gold coins" : "diamonds"} prize pool to the top scorers of "${item.title}" now? This cannot be undone.`,
+            confirmLabel: "Settle & pay"
+        });
+        if (!ok) return;
+        setBtnBusy(btn, true);
+        let res;
+        try {
+            res = await writeRequest(API.adminLiveEvents("POST", { action: "settle", id: item.id }));
+        } finally {
+            if (state.active && btn) setBtnBusy(btn, false);
+        }
+        if (!state.active) return;
+        if (res.clientError) {
+            showToast(describeError(res.error, "Could not settle this event."), "error");
+            return;
+        }
+        if (res.ok) {
+            if (Array.isArray(res.data?.events)) {
+                liveEventsCache = res.data.events.map(normalizeAdminLiveEvent);
+                state.sources.liveEvents = "cloud";
+            }
+            renderLiveEvents();
+            renderOverview();
+            showToast(res.data?.message || "Live event settled.", "success");
+            return;
+        }
+        // Offline fallback: settle the local mirror.
+        if (Storage.localSettleLiveEvent) {
+            const result = Storage.localSettleLiveEvent(item.id);
+            if (result.ok) {
+                const local = Storage.localLiveEventsList ? Storage.localLiveEventsList() : [];
+                liveEventsCache = (Array.isArray(local) ? local : []).map(normalizeAdminLiveEvent);
+                renderLiveEvents();
+                showToast(`${result.message || "Event settled on this device."} Will sync when online.`, "warning");
+            } else {
+                showToast(result.error || "Could not settle this event.", "error");
+            }
+        }
+    }
+
+    async function cancelLiveEventAdmin(item, btn) {
+        const ok = await confirmDialog({
+            title: "Cancel this live event?",
+            message: `"${item.title}" will be hidden from students and its ${item.rewardPool} ${item.rewardType === "coins" ? "coin" : "diamond"} prize pool will not be paid out.`,
+            confirmLabel: "Cancel event",
+            danger: true
+        });
+        if (!ok) return;
+        setBtnBusy(btn, true);
+        let res;
+        try {
+            res = await writeRequest(API.adminLiveEvents("POST", { action: "cancel", id: item.id }));
+        } finally {
+            if (state.active && btn) setBtnBusy(btn, false);
+        }
+        if (!state.active) return;
+        if (res.clientError) {
+            showToast(describeError(res.error, "Could not cancel this event."), "error");
+            return;
+        }
+        if (res.ok) {
+            if (Array.isArray(res.data?.events)) {
+                liveEventsCache = res.data.events.map(normalizeAdminLiveEvent);
+                state.sources.liveEvents = "cloud";
+            }
+            renderLiveEvents();
+            showToast(res.data?.message || "Live event cancelled.", "success");
+            return;
+        }
+        const list = Storage.localLiveEventsList ? Storage.localLiveEventsList() : [];
+        const index = list.findIndex(ev => ev.id === item.id);
+        if (index >= 0) {
+            list[index] = { ...list[index], status: "cancelled", updatedAt: new Date().toISOString() };
+            if (Storage.saveLocalLiveEventsList) Storage.saveLocalLiveEventsList(list);
+            liveEventsCache = list.map(normalizeAdminLiveEvent);
+            renderLiveEvents();
+            showToast("Live event cancelled on this device and queued for sync.", "warning");
+        }
+    }
+
+    function handleLiveEventListClick(event) {
+        const btn = event.target.closest("[data-action]");
+        if (!btn) return;
+        const item = liveEventsCache.find(existing => existing.id === btn.dataset.id);
+        if (!item) return;
+        const action = btn.dataset.action;
+        if (action === "edit") loadLiveEventIntoForm(item);
+        else if (action === "settle") settleLiveEventAdmin(item, btn);
+        else if (action === "cancel") cancelLiveEventAdmin(item, btn);
+    }
+
+    function renderLiveEvents() {
+        const list = $("liveEventList");
+        if (!list) return;
+        const esc = Storage.escapeHTML;
+        const countPill = $("liveEventCountPill");
+        if (countPill) countPill.textContent = String(liveEventsCache.length);
+
+        if (!liveEventsCache.length) {
+            list.innerHTML = `<div class="adm-empty"><strong>No live events yet</strong>Create your first timed event with the form. Students will see it under Live Events as soon as it starts.${state.sources.liveEvents === "local" ? " (Cloud unavailable — showing events saved on this device.)" : ""}</div>`;
+            return;
+        }
+
+        const order = { live: 0, upcoming: 1, ended: 2, settled: 3, cancelled: 4 };
+        const sorted = [...liveEventsCache].sort((a, b) =>
+            (order[liveEventPhase(a)] ?? 9) - (order[liveEventPhase(b)] ?? 9)
+            || dateValue(b.startsAt) - dateValue(a.startsAt));
+
+        list.innerHTML = sorted.map(item => {
+            const phase = liveEventPhase(item);
+            const isCoins = item.rewardType === "coins";
+            const rewardIcon = isCoins ? "🪙" : "💎";
+            const phaseClass = phase === "live" ? "adm-pill-ok" : phase === "upcoming" ? "adm-pill-info" : phase === "settled" ? "adm-pill-info" : phase === "cancelled" ? "adm-pill" : "adm-pill-warn";
+            const meta = [];
+            meta.push(`<span>${esc(formatDateTime(item.startsAt))} → ${esc(formatDateTime(item.endsAt))}</span>`);
+            meta.push(`<span>${Number(item.participantCount || 0)} participant${Number(item.participantCount) === 1 ? "" : "s"}</span>`);
+            if (item.createdBy) meta.push(`<span>By ${esc(item.createdBy)}</span>`);
+            const podium = (item.leaderboard || []).slice(0, 3).map(p =>
+                `<span class="adm-pill">#${Number(p.rank || 0)} ${esc(p.name || "Student")} · ${Number(p.points || 0)} pts${Number(p.payout || 0) > 0 ? ` · +${Number(p.payout)} ${rewardIcon}` : ""}</span>`
+            ).join("");
+            const actions = [];
+            if (phase !== "settled" && phase !== "cancelled") {
+                actions.push(`<button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-action="edit" data-id="${esc(item.id)}">Edit</button>`);
+            }
+            if (phase === "ended") {
+                actions.push(`<button class="adm-btn adm-btn-primary adm-btn-sm" type="button" data-action="settle" data-id="${esc(item.id)}">Settle &amp; pay</button>`);
+            }
+            if (phase === "live" || phase === "upcoming" || phase === "ended") {
+                actions.push(`<button class="adm-btn adm-btn-danger-ghost adm-btn-sm" type="button" data-action="cancel" data-id="${esc(item.id)}">Cancel</button>`);
+            }
+            return `<div class="adm-item">
+                <div class="adm-item-main">
+                    <div class="adm-item-title-row">
+                        <span class="adm-item-title">${esc(item.title || "Untitled live event")}</span>
+                        <span class="adm-pill ${phaseClass}">${esc(LIVE_EVENT_PHASE_LABELS[phase] || phase)}</span>
+                        <span class="adm-pill">${esc(item.subject)}</span>
+                        <span class="adm-pill adm-pill-warn">${rewardIcon} ${Number(item.rewardPool || 0)} ${isCoins ? "coins" : "diamonds"}</span>
+                        <span class="adm-pill">${Number(item.maxAttempts || 1)} attempt${Number(item.maxAttempts) === 1 ? "" : "s"}</span>
+                        ${state.editing.liveEvent === item.id ? `<span class="adm-pill adm-pill-warn">Editing</span>` : ""}
+                    </div>
+                    ${item.description
+                        ? `<p class="adm-event-description">${esc(truncate(item.description, 320))}</p>`
+                        : `<p class="adm-item-text">No description provided.</p>`}
+                    ${podium ? `<div class="adm-id-chip-list">${podium}</div>` : ""}
+                    <div class="adm-item-meta">${meta.join("")}</div>
+                </div>
+                <div class="adm-item-actions">
+                    ${actions.join("") || `<span class="adm-pill">Paid out</span>`}
+                </div>
+            </div>`;
+        }).join("");
+    }
+
     /* ---------- Assignments ---------- */
 
     function persistAssignments() {
@@ -3151,6 +3529,7 @@
                 <td class="hide-md">${Number(user.totalQuizzes || 0)}</td>
                 <td class="hide-md">${Number(user.streak || 0)}</td>
                 <td class="hide-md">${Number(user.coins || 0)}</td>
+                <td class="hide-md">${Number(user.diamonds || 0)}</td>
                 <td class="hide-sm">${esc(lastPlayed)}</td>
                 <td class="hide-md">${accessPill}</td>
                 <td class="adm-cell-actions"><button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-action="view-student" data-id="${esc(user.id)}">View</button> <button class="adm-btn adm-btn-ghost adm-btn-sm" type="button" data-action="access-student" data-id="${esc(user.id)}">Access</button></td>
@@ -3180,6 +3559,7 @@
         const level = Number(norm.level || 1);
         const xp = Number(norm.xp || 0);
         const coins = Number(norm.coins || 0);
+        const diamonds = Number(norm.diamonds || 0);
         const best = Number(norm.bestScore || 0);
         const quizzes = Number(norm.totalQuizzes || 0);
         const streak = Number(norm.streak || 0);
@@ -3190,6 +3570,7 @@
             ["Level", `Level ${level}`],
             ["Total XP", xp.toLocaleString()],
             ["Coins", coins.toLocaleString()],
+            ["Diamonds", diamonds.toLocaleString()],
             ["Best score", `${best}%`],
             ["Quizzes", String(quizzes)],
             ["Current streak", `${streak} day${streak === 1 ? "" : "s"}`],
@@ -3284,7 +3665,7 @@
             );
             return;
         }
-        const rows = [["Name", "Username", "Class", "Level", "XP", "Best Score (%)", "Quizzes", "Streak (days)", "Coins", "Last Played", "Access", "Allowed Subjects", "Joined"]];
+        const rows = [["Name", "Username", "Class", "Level", "XP", "Best Score (%)", "Quizzes", "Streak (days)", "Coins", "Diamonds", "Last Played", "Access", "Allowed Subjects", "Joined"]];
         filtered.forEach(user => {
             const allowed = Storage.normalizeAllowedSubjects(user.allowedSubjects);
             rows.push([
@@ -3297,6 +3678,7 @@
                 Number(user.totalQuizzes || 0),
                 Number(user.streak || 0),
                 Number(user.coins || 0),
+                Number(user.diamonds || 0),
                 user.lastPlayedDate || "",
                 Array.isArray(allowed) ? "Restricted" : "Full",
                 Array.isArray(allowed) ? allowed.join("; ") : "All subjects",
@@ -4060,6 +4442,7 @@
         bindForm("questionForm", saveQuestion);
         bindForm("noteForm", saveNote);
         bindForm("eventForm", saveEvent);
+        bindForm("liveEventForm", saveLiveEvent);
         bindForm("assignmentForm", saveAssignment);
         bindForm("teacherForm", saveTeacher);
         bindForm("appConfigForm", saveConfig);
@@ -4069,6 +4452,7 @@
         on("cancelQuestionEdit", "click", resetQuestionForm);
         on("cancelNoteEdit", "click", resetNoteForm);
         on("cancelEventEdit", "click", resetEventForm);
+        on("cancelLiveEventEdit", "click", () => resetLiveEventForm());
         on("cancelAssignmentEdit", "click", resetAssignmentForm);
         on("cancelTeacherEdit", "click", resetTeacherForm);
 
@@ -4092,6 +4476,9 @@
         on("eventFilterSubject", "change", updateEventFilterSubject);
         on("eventClearFilters", "click", clearEventFilters);
         on("eventList", "click", handleEventListClick);
+
+        /* Live Events */
+        on("liveEventList", "click", handleLiveEventListClick);
 
         /* Assignments */
         on("assignmentSearch", "input", debounce(updateAssignmentSearch, 160));

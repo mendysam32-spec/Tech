@@ -18,11 +18,14 @@ wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_admin_recovery.
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_subject.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_ses_notes.sql
 wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_challenges.sql
+wrangler d1 execute YOUR_DATABASE_NAME --file=cloudflare/upgrade_groups_events.sql
 ```
 
 > Run `upgrade_economy.sql` before deploying. Quiz saving and coin purchases need the `coins` and `feature_unlocks` columns.
 
 > Run `upgrade_challenges.sql` to enable Daily & Weekly Challenges. `/api/score` still saves progress without it, but `/api/challenges` needs the `challenge_progress` table.
+
+> Run `upgrade_groups_events.sql` for Study Groups and Live Events. It adds `students.diamonds` / `students.cosmetics` and the `groups`, `group_members`, `group_invites`, `group_attempts`, `group_payouts`, `live_events`, `live_event_participants`, `live_event_attempts` and `live_event_payouts` tables (also included in `cloudflare/schema.sql` for fresh databases). The API also self-heals missing tables on first use, but running the migration keeps D1 clean and avoids the extra per-request checks. Diamonds are awarded only by Live Events, and /api/economy spends them on avatar frames and profile titles.
 
 > `upgrade_ses_notes.sql` seeds the SES theory sections as editable cloud notes. It is optional for reading (the Library Theory tab falls back to bundled data) but needed before staff can edit theory from the control center. Regenerate it with `node scripts/seed-ses-theory-notes.cjs` whenever `data/ses-theory.js` changes.
 

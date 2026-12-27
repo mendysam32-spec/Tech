@@ -68,6 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     } catch (_) {}
     renderAvatarUnlockMessage();
+    renderGroupEventResult();
     renderChallengeRewards(lastReward);
     renderResultBadges(user);
     renderResultFocus(user);
@@ -114,6 +115,63 @@ function applyTutorialResult() {
     if (tourBtn) tourBtn.style.display = "inline-block";
 }
 
+function renderGroupEventResult() {
+    const box = document.getElementById("resultContext");
+    if (!box) return;
+    let context = null;
+    let meta = null;
+    try {
+        context = JSON.parse(localStorage.getItem("tm_lastQuizContext") || "null");
+        meta = JSON.parse(localStorage.getItem("tm_review") || "null")?.meta || null;
+    } catch (_) {}
+    const metaGroup = meta?.groupId || "";
+    const metaEvent = meta?.eventId || "";
+    if (!context && !metaGroup && !metaEvent) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    const esc = v => (typeof Storage !== "undefined" && Storage.escapeHTML) ? Storage.escapeHTML(v) : String(v ?? "");
+    const lines = [];
+    const group = context?.groupResult;
+    const event = context?.eventResult;
+    const describe = (result, kind) => {
+        const isEvent = kind === "event";
+        const label = isEvent ? "⚡ Live Event" : "🏆 Group Challenge";
+        const href = isEvent ? "live-events.html" : "groups.html";
+        const linkText = isEvent ? "Open Live Events →" : "Open Groups →";
+        if (result && result.applied) {
+            const reward = isEvent
+                ? `Prize pool: ${Number(result.rewardPool || 0)} ${result.rewardType === "coins" ? "coins 🪙" : "diamonds 💎"}.`
+                : "Prize pool pays the top scorers when the season settles.";
+            const attempts = isEvent ? ` • ${Number(result.attemptsLeft || 0)} attempt${Number(result.attemptsLeft) === 1 ? "" : "s"} left` : "";
+            return `<div class="result-context-line"><span>${label}: <strong>+${Number(result.points || 0)} pts</strong>${isEvent && result.eventTitle ? ` in ${esc(result.eventTitle)}` : !isEvent && result.groupName ? ` for ${esc(result.groupName)}` : ""} — ${Number(result.totalPoints || 0)} pts total • Rank #${Number(result.rank || 1)}${attempts}. ${reward}</span><a class="result-reward-link tm-nav-keep" href="${href}">${linkText}</a></div>`;
+        }
+        if (result && !result.applied) {
+            return `<div class="result-context-line"><span>${label}: ${esc(result.error || "Points were not recorded.")}</span><a class="result-reward-link tm-nav-keep" href="${href}">${linkText}</a></div>`;
+        }
+        if (context?.offline && ((isEvent && (context.eventId || metaEvent)) || (!isEvent && (context.groupId || metaGroup)))) {
+            return `<div class="result-context-line"><span>${label}: you're offline — these points will be added to the leaderboard when you reconnect.</span><a class="result-reward-link tm-nav-keep" href="${href}">${linkText}</a></div>`;
+        }
+        return "";
+    };
+    if (context?.eventResult || metaEvent || context?.eventId) {
+        const line = describe(event, "event");
+        if (line) lines.push(line);
+    }
+    if (context?.groupResult || metaGroup || context?.groupId) {
+        const line = describe(group, "group");
+        if (line) lines.push(line);
+    }
+    if (!lines.length) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    box.innerHTML = `<div class="result-reward-card result-context-card">${lines.join("")}</div>`;
+    box.style.display = "";
+}
+
 function renderChallengeRewards(reward) {
     const box = document.getElementById("resultChallenges");
     if (!box) return;
@@ -156,7 +214,13 @@ function setupMomentumButtons() {
         let url = "quiz.html";
         const params = [];
         if (m.mode === "paper") params.push(`mode=paper&year=${m.year}`);
-        else if (m.mode === "exam_prep") params.push(`mode=exam_prep&subject=${encodeURIComponent(m.subject)}`);
+        else if (m.mode === "group" && m.groupId) {
+            params.push(`mode=group&groupId=${encodeURIComponent(m.groupId)}`);
+            if (m.subject) params.push(`subject=${encodeURIComponent(m.subject)}`);
+        } else if (m.mode === "event" && m.eventId) {
+            params.push(`mode=event&eventId=${encodeURIComponent(m.eventId)}`);
+            if (m.subject) params.push(`subject=${encodeURIComponent(m.subject)}`);
+        } else if (m.mode === "exam_prep") params.push(`mode=exam_prep&subject=${encodeURIComponent(m.subject)}`);
         else if (m.mode === "topic") {
             params.push(`mode=topic&topic=${encodeURIComponent(m.topic || "")}`);
             if (m.subject) params.push(`subject=${encodeURIComponent(m.subject)}`);

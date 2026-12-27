@@ -5,6 +5,8 @@
   const NAV_ITEMS = [
     { href: "dashboard.html", label: "Dashboard", icon: "🏠", key: "dashboard" },
     { href: "challenges.html", label: "Challenges", icon: "🎯", key: "challenges" },
+    { href: "groups.html", label: "Groups", icon: "👥", key: "groups" },
+    { href: "live-events.html", label: "Live Events", icon: "⚡", key: "live-events" },
     { href: "library.html", label: "Library", icon: "📚", key: "library" },
     { href: "library.html?tab=papers", label: "Past Papers", icon: "📄", key: "papers" },
     { href: "quiz.html", label: "Start Quiz", icon: "✏️", key: "quiz" },
@@ -12,7 +14,7 @@
     { href: "settings.html", label: "Settings", icon: "⚙️", key: "settings" },
     { href: "help.html", label: "Help Center", icon: "❓", key: "help" },
     { href: "result.html", label: "Results", icon: "🏆", key: "result" },
-    { href: "dashboard.html#liveEvents", label: "Live Events", icon: "⚡", key: "events" }
+    { href: "dashboard.html#liveEvents", label: "School Events", icon: "📅", key: "school-events" }
   ];
 
   // Cloudflare Pages serves pretty URLs ("/dashboard") and redirects from
@@ -37,7 +39,7 @@
     const search = location.search || "";
     const hash = (location.hash || "").replace(/^#/, "");
 
-    if (hash === "liveEvents") return "events";
+    if (hash === "liveEvents") return "school-events";
     if (name === "papers") return "papers";
     if (name === "library") return /[?&]tab=papers/i.test(search) ? "papers" : "library";
     // notes.html is legacy -> treat as library
@@ -47,6 +49,8 @@
     const known = {
       dashboard: "dashboard",
       challenges: "challenges",
+      groups: "groups",
+      "live-events": "live-events",
       quiz: "quiz",
       review: "review",
       settings: "settings",

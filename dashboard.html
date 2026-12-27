@@ -36,6 +36,8 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="coins-pill" title="Gold coins (quence)">🪙 <strong data-coin-balance>0</strong> <span class="coins-pill-label">coins</span></span>
+                <span class="gem-pill" title="Diamonds (gems)">💎 <strong data-gem-balance>0</strong> <span class="coins-pill-label">gems</span></span>
                 <select id="subjectSelect" class="form-select subject-select"></select>
                 <a id="startQuizLink" href="quiz.html" class="glass-btn">Start Quiz</a>
             </div>
@@ -84,9 +86,12 @@
 
         <div class="col-lg-4">
             <div class="glass-card p-4 h-100">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
                     <h5 class="mb-0">Daily Challenges</h5>
-                    <span class="coins-pill" title="Gold coins">🪙 <strong id="dashboardCoins">0</strong></span>
+                    <span class="d-inline-flex gap-2 flex-wrap">
+                        <span class="coins-pill" title="Gold coins">🪙 <strong id="dashboardCoins" data-coin-balance>0</strong></span>
+                        <span class="gem-pill" title="Diamonds (gems)">💎 <strong data-gem-balance>0</strong></span>
+                    </span>
                 </div>
                 <p class="small text-muted mb-3">Complete quizzes to clear today's goals and earn coins.</p>
                 <div id="dashboardChallenges" class="challenge-mini-list"></div>
@@ -150,15 +155,36 @@
             <div class="glass-card p-4 h-100 coin-perks-card">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                     <h5 class="mb-0">Coin Perks</h5>
-                    <span class="coins-pill" title="Gold coins">🪙 <strong id="coinBalance">0</strong> coins</span>
+                    <span class="d-inline-flex gap-2 flex-wrap">
+                        <span class="coins-pill" title="Gold coins">🪙 <strong id="coinBalance" data-coin-balance>0</strong> coins</span>
+                        <span class="gem-pill" title="Diamonds (gems)">💎 <strong id="gemBalance" data-gem-balance>0</strong> gems</span>
+                    </span>
                 </div>
-                <p class="small text-muted mb-3">Earn coins from quizzes, level-ups and Daily &amp; Weekly Challenges. Spend them on perks that make studying stronger — Technical Drawing Exam Prep is always free.</p>
+                <p class="small text-muted mb-3">Earn coins from quizzes, level-ups, Daily &amp; Weekly Challenges, group prize pools and live events. Spend coins on perks that make studying stronger — Technical Drawing Exam Prep is always free. Win diamonds in Live Events and spend them on avatar frames and titles in <a class="tm-link" href="settings.html#cosmeticShop">Settings → Cosmetic Shop</a>.</p>
                 <div id="featureUnlocks" class="feature-grid"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="glass-card p-4 h-100">
+                <h5>👥 Study Groups</h5>
+                <p class="small text-muted mb-2">Create a group or join a public one, pay the entry fee into the prize pool, then earn points from quizzes to climb the season leaderboard.</p>
+                <p class="small mb-3">Creating a group, inviting students and making a group public use gold coins. Top scorers share the prize pool when the season settles.</p>
+                <a href="groups.html" class="glass-btn nav-action d-inline-block">Open Groups →</a>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="glass-card p-4 h-100">
+                <h5>⚡ Live Events</h5>
+                <p class="small text-muted mb-2">Timed events set by your admin with a prize pool of <strong>diamonds 💎</strong> or <strong>coins 🪙</strong>. Enter while an event is live, play the subject quiz and finish in the top 3 to win.</p>
+                <p class="small mb-3">Your gem balance is shown at the top of the dashboard and in Coin Perks.</p>
+                <a href="live-events.html" class="glass-btn nav-action d-inline-block">Open Live Events →</a>
             </div>
         </div>
     </div>
 
-    <div class="row g-4 mt-1"><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>Live Events</h5><div id="liveEvents" class="event-stack"></div></div></div><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>Assignments</h5><div id="assignmentStack" class="event-stack"></div></div></div></div>
+    <div class="row g-4 mt-1"><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>School Events</h5><div id="liveEvents" class="event-stack"></div></div></div><div class="col-lg-6"><div class="glass-card p-4 h-100"><h5>Assignments</h5><div id="assignmentStack" class="event-stack"></div></div></div></div>
 
 </div>
 

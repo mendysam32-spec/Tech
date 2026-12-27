@@ -39,10 +39,15 @@ function renderUser(user) {
     document.getElementById("userLevel").textContent = user.level || 1;
     document.getElementById("userStreak").textContent = user.streak || 0;
     const coins = Number(user.coins || 0);
+    const diamonds = Number(user.diamonds || 0);
+    document.querySelectorAll("[data-coin-balance]").forEach(el => { el.textContent = String(coins); });
+    document.querySelectorAll("[data-gem-balance]").forEach(el => { el.textContent = String(diamonds); });
     const dashboardCoins = document.getElementById("dashboardCoins");
     if (dashboardCoins) dashboardCoins.textContent = String(coins);
     const coinBalance = document.getElementById("coinBalance");
     if (coinBalance) coinBalance.textContent = String(coins);
+    const gemBalance = document.getElementById("gemBalance");
+    if (gemBalance) gemBalance.textContent = String(diamonds);
     renderFeatureUnlocks(user);
     updateXPBar(user);
 }

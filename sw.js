@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v20";
+const CACHE_VERSION = "v21";
 const CACHE_NAME = `tech-monster-shell-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `tech-monster-data-${CACHE_VERSION}`;
 const API_PREFIX = "/api/";
@@ -9,6 +9,8 @@ const SHELL_URLS = [
   "./index.html",
   "./dashboard.html",
   "./challenges.html",
+  "./groups.html",
+  "./live-events.html",
   "./quiz.html",
   "./result.html",
   "./notes.html",
@@ -26,6 +28,8 @@ const SHELL_URLS = [
   "./manifest.json",
   "./dashboard",
   "./challenges",
+  "./groups",
+  "./live-events",
   "./quiz",
   "./library",
   "./result",
@@ -53,6 +57,8 @@ const SHELL_URLS = [
   "./js/subjects.js",
   "./js/dashboard.js",
   "./js/challenges.js",
+  "./js/groups.js",
+  "./js/live-events.js",
   "./js/engine.js",
   "./js/english-guides.js",
   "./js/leaderboard.js",

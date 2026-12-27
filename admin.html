@@ -341,6 +341,77 @@
                 </div>
             </section>
 
+            <!-- ================= LIVE EVENTS (diamonds / coins prize pools) ================= -->
+            <section class="admin-section" data-section="live-events" id="section-live-events" data-admin-only hidden>
+                <div class="admin-work-grid">
+                    <div class="admin-card">
+                        <div class="admin-card-head">
+                            <div>
+                                <h3 id="liveEventFormTitle">Create a live event</h3>
+                                <p>Timed events with a diamond or coin prize pool. Students enter while an event is live, play the subject quiz, and the top 3 scorers share the pool when time runs out.</p>
+                            </div>
+                        </div>
+                        <form id="liveEventForm">
+                            <div class="adm-form-grid">
+                                <div class="adm-field span-2">
+                                    <label class="form-label" for="liveEventTitle">Event title</label>
+                                    <input id="liveEventTitle" class="form-control" maxlength="80" placeholder="e.g. Friday TD Blitz" required>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventSubject">Subject</label>
+                                    <select id="liveEventSubject" class="form-select" required></select>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventRewardType">Reward type</label>
+                                    <select id="liveEventRewardType" class="form-select">
+                                        <option value="diamonds">💎 Diamonds (gems)</option>
+                                        <option value="coins">🪙 Gold coins</option>
+                                    </select>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventRewardPool">Prize pool</label>
+                                    <input id="liveEventRewardPool" class="form-control" type="number" min="0" max="1000000" step="1" value="50" required>
+                                    <div class="form-text">Split 60% / 25% / 15% among the top 3 scorers (100% to one scorer, 70% / 30% for two).</div>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventMaxAttempts">Attempts per student</label>
+                                    <input id="liveEventMaxAttempts" class="form-control" type="number" min="1" max="20" step="1" value="3" required>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventStartsAt">Starts at</label>
+                                    <input id="liveEventStartsAt" class="form-control" type="datetime-local" required>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="form-label" for="liveEventEndsAt">Ends at</label>
+                                    <input id="liveEventEndsAt" class="form-control" type="datetime-local" required>
+                                </div>
+                                <div class="adm-field span-2">
+                                    <label class="form-label" for="liveEventDescription">Description</label>
+                                    <textarea id="liveEventDescription" class="form-control" rows="3" maxlength="600" placeholder="Tell students what the event is about and what subject quiz to play"></textarea>
+                                </div>
+                            </div>
+                            <div class="adm-form-actions">
+                                <button id="liveEventSubmitBtn" class="adm-btn adm-btn-primary" type="submit">Create Live Event</button>
+                                <button id="cancelLiveEventEdit" class="adm-btn adm-btn-ghost" type="button" hidden>Cancel edit</button>
+                            </div>
+                        </form>
+                        <div class="adm-inline-msg is-muted" style="margin-top:10px">
+                            Students see live events on <strong>Live Events</strong> in the sidebar. Points come from verified quiz scores (score + 10 bonus for 100%). Ended events settle automatically and pay diamonds or coins straight to the winners' balances.
+                        </div>
+                    </div>
+
+                    <div class="admin-card">
+                        <div class="admin-card-head">
+                            <div>
+                                <h3>Live Events <span id="liveEventCountPill" class="adm-count-pill">0</span></h3>
+                                <p>Settled events pay out automatically when their end time passes. You can also settle an ended event manually or cancel an event before it pays out.</p>
+                            </div>
+                        </div>
+                        <div id="liveEventList" class="adm-list"></div>
+                    </div>
+                </div>
+            </section>
+
             <!-- ================= ASSIGNMENTS ================= -->
             <section class="admin-section" data-section="assignments" id="section-assignments" hidden>
                 <div class="admin-work-grid">
@@ -483,6 +554,7 @@
                                     <th class="hide-md">Quizzes</th>
                                     <th class="hide-md">Streak</th>
                                     <th class="hide-md">Coins</th>
+                                    <th class="hide-md">Diamonds</th>
                                     <th class="hide-sm">Last played</th>
                                     <th class="hide-md">Access</th>
                                     <th class="adm-cell-actions">Actions</th>
