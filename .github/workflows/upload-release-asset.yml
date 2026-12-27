@@ -1,0 +1,51 @@
+name: Upload release asset (relay)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.6.0"
+        required: true
+      asset_name:
+        description: "Asset file name to attach"
+        required: true
+      source_base:
+        description: "Base URL that hosts part-NN.bin files"
+        required: true
+      parts:
+        description: "Number of parts"
+        required: true
+      sha256:
+        description: "Expected SHA-256 of the assembled file"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts and assemble asset
+        env:
+          SOURCE_BASE: ${{ inputs.source_base }}
+          PARTS: ${{ inputs.parts }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+          EXPECTED_SHA: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/parts
+          for i in $(seq 1 "$PARTS"); do
+            n=$(printf "%02d" "$i")
+            curl -fsSL --retry 5 --retry-delay 3 -o "dist/parts/part-$n.bin" "$SOURCE_BASE/part-$n.bin"
+          done
+          cat dist/parts/part-*.bin > "dist/$ASSET_NAME"
+          echo "$EXPECTED_SHA  dist/$ASSET_NAME" | sha256sum -c -
+          ls -l "dist/$ASSET_NAME"
+      - name: Upload to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+        run: gh release upload "$TAG" "dist/$ASSET_NAME" --clobber
