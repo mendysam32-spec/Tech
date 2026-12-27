@@ -110,7 +110,7 @@ window.foundationScienceBook = [
          {
           "t": "ol",
           "items": [
-           "Biological sciences: deal with the study of non-living things",
+           "Biological sciences: deal with the study of living things",
            "Physical sciences: deal with the study of non-living things deal with the study of man and his enviro",
            "Physical sciences: deal with the study of man and his environment) 3. Social Sciences: deal with the study of man and his environment)"
           ]
@@ -262,7 +262,7 @@ window.foundationScienceBook = [
            ],
            [
             "13. Gowland Hopkins(1861-1941)",
-            "He discovered vitamins as assessory food substances"
+            "He discovered vitamins as accessory food substances"
            ],
            [
             "14. Louis Pasteur(1822-1895)",
@@ -338,12 +338,12 @@ window.foundationScienceBook = [
            ],
            [
             "3. Tripod stand",
-            "This is a tree-legged metal apparatus",
+            "This is a three-legged metal apparatus",
             "Used to support containers e.g. beakers, during the process of heating."
            ],
            [
             "4. Filter funnel",
-            "May be made up of pyrex er plastic. It has a conical edge with a long nozzle.",
+            "May be made up of Pyrex or plastic. It has a conical edge with a long nozzle.",
             "Used to transfer liquid from one container to another or for filtration."
            ],
            [
@@ -1074,7 +1074,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "p",
-          "x": "1cm=10mm,1m=100cm,1km=1000m,1mg=1,000,000m"
+          "x": "1cm=10mm,1m=100cm,1km=1000m,1 Mm = 1,000,000 m"
          }
         ]
        },
@@ -1104,7 +1104,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "formula",
-          "x": "1 litre = 1000 mililiters, 1 m^3 = 1000 litres,\n1 m^3 = 100000 ml = 1000000 cm^3"
+          "x": "1 litre = 1000 mililiters, 1 m^3 = 1000 litres,\n1 m^3 = 1,000,000 mL = 1000000 cm^3"
          },
          {
           "t": "ol",
@@ -1157,7 +1157,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "Volumeofacylinder = r^2h , where"
+          "x": "Volume of a cylinder = pi * r^2 * h, where"
          },
          {
           "t": "formula",
@@ -1466,11 +1466,11 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "II. Measure the volume of water put into a measuring cylinder. Read and record the volume left( V_1 )"
+          "x": "II. Measure the volume of water put into a measuring cylinder. Read and record the volume (V_1 )"
          },
          {
           "t": "p",
-          "x": "III. Tie a string or rope round the irregular object and gently or carefully immerse or dip it into the water in the measuring cylinder. Read and record the volume left(v_2)"
+          "x": "III. Tie a string or rope round the irregular object and gently or carefully immerse or dip it into the water in the measuring cylinder. Read and record the volume (v_2)"
          }
         ]
        },
@@ -1479,23 +1479,23 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "p",
-          "x": "Mass of irregular object=30kg"
+          "x": "Mass of irregular object = 30 g"
          },
          {
           "t": "formula",
-          "x": "Initial volume of water left( v_1 ) in cylinder = 3 0 c m^3"
+          "x": "Initial volume of water (v_1 ) in cylinder = 3 0 c m^3"
          },
          {
           "t": "formula",
-          "x": "Initial volume of water left( v_1 ) in cylindrical Final volume of water after emersion of object left( v_2 )=5 0 c m^3"
+          "x": "Initial volume of water (v_1 ) in cylindrical Final volume of water after emersion of object (v_2 )=5 0 c m^3"
          },
          {
           "t": "formula",
-          "x": "Volume of stone = Final volume (V2)- Initial volume left( V_1 ) -30 30"
+          "x": "Volume of stone = Final volume (V2)- Initial volume (V_1 ) -30 30"
          },
          {
           "t": "formula",
-          "x": "Density = / MassV_2 - V_1 = / 3050 - 30 = / 3020\n= 1.5 kg / cm^3"
+          "x": "Density = / MassV_2 - V_1 = / 3050 - 30 = / 3020\n= 1.5 g/cm^3"
          },
          {
           "t": "p",
@@ -1640,7 +1640,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "0.24 x 6 = 1.14 m"
+          "x": "0.24 x 5 = 1.20 m"
          },
          {
           "t": "ol",
@@ -1959,7 +1959,7 @@ window.foundationScienceBook = [
           "t": "ul",
           "items": [
            "The particles are widely spaced and are held together by very weak forces",
-           "The particles are widely spaced and are not moving",
+           "The particles are widely spaced and move rapidly in all directions",
            "The particles have a lot of kinetic energy and therefore move very fast in all directions.",
            "If heat is applied to gas molecules, they move even faster increasing their collisions, and causing the gas to expand.",
            "Gases can also be compressed (volume can be reduced) by increasing their pressure. If a gas is sufficiently compressed, it eventually becomes liquid. This explains why some useful gases such as oxygen and methane are stored in gas cylinders as liquids under high pressure."
@@ -2732,7 +2732,7 @@ window.foundationScienceBook = [
            ],
            [
             "2. Sound energy",
-            "Energy caused by vibrating objects is called sound energy. e.g. ringing of school bell, beating of drum, blowing trumpet, strickening of string of guitar"
+            "Energy caused by vibrating objects is called sound energy. e.g. ringing of school bell, beating of drum, blowing trumpet, strumming of string of guitar"
            ],
            [
             "3. Electrical energy",
@@ -3060,7 +3060,7 @@ window.foundationScienceBook = [
            [
             "6. Gold",
             "Au",
-            "Black solid or powdered metal",
+            "Shiny yellow metal (or powdered gold)",
             "Making jewelries e.g. rings, chains"
            ],
            [
@@ -3180,7 +3180,7 @@ window.foundationScienceBook = [
            ],
            [
             "",
-            "hydrogen(H)和oxygen(O)both of which are gases."
+            "hydrogen(H) and oxygen(O)both of which are gases."
            ],
            [
             "4.Cannot be decomposed into simpler substances by chemical means",
@@ -3843,7 +3843,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "p",
-          "x": "left( N_2 )"
+          "x": "(N_2 )"
          },
          {
           "t": "ul",
@@ -3896,7 +3896,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "p",
-          "x": "left( O_2 )"
+          "x": "(O_2 )"
          },
          {
           "t": "ul",
@@ -3918,7 +3918,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "p",
-          "x": "left( C O_2 )"
+          "x": "(C O_2 )"
          },
          {
           "t": "ol",
@@ -3942,7 +3942,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "CO_2 ( g) + Ca ( OH)_2 ( aq) CaCO_3 ( aq) + H_2 O ( I)"
+          "x": "CO_2 ( g) + Ca ( OH)_2 ( aq) CaCO_3 (s) + H_2 O ( I)"
          }
         ]
        },
@@ -4012,7 +4012,7 @@ window.foundationScienceBook = [
            ],
            [
             "3.Carbon dioxide",
-            "Pass or blow carbon dioxide through lime water(solution of sodium hydroxide)",
+            "Pass or blow carbon dioxide through lime water(solution of calcium hydroxide)",
             "Lime water turns milky showing the presence of carbon dioxide."
            ]
           ]
@@ -7509,7 +7509,7 @@ window.foundationScienceBook = [
            ],
            [
             "",
-            "penileable",
+            "permeable",
             ""
            ],
            [
@@ -8590,7 +8590,7 @@ window.foundationScienceBook = [
            "Carefully drop a crystal of potassium permanganate into the water with a spatula.",
            "Leave the beaker undisturbed for 30 minutes.",
            "After 5 minutes, the bottom of the beaker will become uniformly purple and the colouration begins to rise",
-           "After 30 minutes, the whole water in the booker bead",
+           "After 30 minutes, the whole water in the beaker",
            "After 30 minutes, the whole water in the beaker has become uniformly purple. The molecules of potassium permanganate have moved or diff"
           ]
          },
@@ -9429,7 +9429,7 @@ window.foundationScienceBook = [
         ]
        },
        {
-        "h": "Unit 2.0: Livers (simple Machines)",
+        "h": "Unit 2.0: Levers (simple Machines)",
         "blocks": [
          {
           "t": "p",
@@ -9678,7 +9678,7 @@ window.foundationScienceBook = [
         "blocks": [
          {
           "t": "formula",
-          "x": "A body of mass 30 kj climbs a mango tree of height 4 m. Calculate the work done if the acceleration due to gravity is 1 0 m s^-2 Solution:"
+          "x": "A body of mass 30 kg climbs a mango tree of height 4 m. Calculate the work done if the acceleration due to gravity is 1 0 m s^-2 Solution:"
          },
          {
           "t": "formula",
@@ -10011,7 +10011,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "- Car engine: Chemical energy longrightarrow mechanical energy (+ heat + sound) energy"
+          "x": "- Car engine: Chemical energy -> mechanical energy (+ heat + sound) energy"
          },
          {
           "t": "ul",
@@ -10026,7 +10026,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "- Waterfall: Potential energy rightarrow kinetic energy longrightarrow Electrical energy"
+          "x": "- Waterfall: Potential energy -> kinetic energy -> Electrical energy"
          },
          {
           "t": "p",
@@ -12127,28 +12127,28 @@ window.foundationScienceBook = [
             "Convex mirror"
            ],
            [
-            "1. It is a converging mirror",
-            "1. It is a diverging mirror"
+            "1. It is a diverging mirror",
+            "1. It is a converging mirror"
            ],
            [
-            "2. Outside of mirror is silvered or painted",
-            "2. Inside of the mirror is silvered or painted"
+            "2. Inside of the mirror is silvered or painted",
+            "2. Outside of mirror is silvered or painted"
            ],
            [
-            "3. Has real principal focus(F)",
-            "3. Has virtual principal focus(F)"
+            "3. Has virtual principal focus(F)",
+            "3. Has real principal focus(F)"
            ],
            [
-            "4. Beam of parallel rays converge at principal focus",
-            "4. Beam of parallel rays of light appear to diverge from the principal focus"
+            "4. Beam of parallel rays of light appear to diverge from the principal focus",
+            "4. Beam of parallel rays converge at principal focus"
            ],
            [
-            "5. Images formed may either be real or virtual according to the position of the object",
-            "5. Produces virtual images only which are always erect and smaller than the object formed"
+            "5. Produces virtual images only which are always erect and smaller than the object formed",
+            "5. Images formed may either be real or virtual according to the position of the object"
            ],
            [
-            "6. It is not used as driving mirror",
-            "6. It is used as a driving mirror"
+            "6. It is used as a driving mirror",
+            "6. It is not used as driving mirror"
            ]
           ]
          }
@@ -12281,20 +12281,20 @@ window.foundationScienceBook = [
             "CONVEX LENS"
            ],
            [
-            "1.It is a converging lens",
-            "1.It is a diverging lens"
+            "1.It is a diverging lens",
+            "1.It is a converging lens"
            ],
            [
-            "2.Thinner at centre and broader at the tips",
-            "2.Broader in the middle and narrower at the tips"
+            "2.Broader in the middle and narrower at the tips",
+            "2.Thinner at centre and broader at the tips"
            ],
            [
-            "3.Principal focus is virtual",
-            "3.Principal focus is real"
+            "3.Principal focus is real",
+            "3.Principal focus is virtual"
            ],
            [
-            "4.Image formed is virtual, erect and smaller than object and on the same side of the lens",
-            "4.Image formed is erect, virtual and magnified on the same side of the lens as the object"
+            "4.Image formed is erect, virtual and magnified on the same side of the lens as the object",
+            "4.Image formed is virtual, erect and smaller than object and on the same side of the lens"
            ]
           ]
          },
@@ -13589,11 +13589,11 @@ window.foundationScienceBook = [
          },
          {
           "t": "p",
-          "x": "Worked Example 2 Calculate the power generated by an electric kettle which draws a current of 9A and operates from a 240 V supply. P = current (A) x Voltage (V) 240 = 2160 W or 2.16 KV"
+          "x": "Worked Example 2 Calculate the power generated by an electric kettle which draws a current of 9A and operates from a 240 V supply. P = current (A) x Voltage (V) 240 = 2160 W or 2.16 kW"
          },
          {
           "t": "formula",
-          "x": "P = current ( A)x Voltage ( V)\n= 9 x 240 = 2160 W or 2.16 KV"
+          "x": "P = current ( A)x Voltage ( V)\n= 9 x 240 = 2160 W or 2.16 kW"
          }
         ]
        },
@@ -13944,7 +13944,7 @@ window.foundationScienceBook = [
            ],
            [
             "Ileum(2nd part of the small intestine)",
-            "The ileum performs two main functions: (i).digestion is completed here followed by (ii).absorption of digested food. The intestinal gland secretes intestinal juice which contains 5 enzymes (i)Maltase: converts maltose to glucose,(ii).Lactose:which converts lactose to glucose and galactose,(iii).Sucrase:which converts sucrose to glucose and fructose,(iv).Lipase:which converts fats and oils to fatty acids and glycerol and (v).Erepsin which converts proteins to amino acids"
+            "The ileum performs two main functions: (i).digestion is completed here followed by (ii).absorption of digested food. The intestinal gland secretes intestinal juice which contains 5 enzymes (i)Maltase: converts maltose to glucose,(ii).Lactase:which converts lactose to glucose and galactose,(iii).Sucrase:which converts sucrose to glucose and fructose,(iv).Lipase:which converts fats and oils to fatty acids and glycerol and (v).Erepsin which converts proteins to amino acids"
            ],
            [
             "Large Intestine",
@@ -14453,7 +14453,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "proteins B. Proteins longrightarrow peptones longrightarrow ami"
+          "x": "proteins B. Proteins -> peptones -> ami"
          },
          {
           "t": "ol",
@@ -14473,11 +14473,11 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "A. Amino acid longrightarrow peptones longrightarrow proteins B. Proteins longrightarrow peptones longrightarrow amino acids"
+          "x": "A. Amino acid -> peptones -> proteins B. Proteins -> peptones -> amino acids"
          },
          {
           "t": "formula",
-          "x": "C. Proteins longrightarrow amino acids longrightarrow peptone D. Peptones longrightarrow proteins longrightarrow amino acids"
+          "x": "C. Proteins -> amino acids -> peptone D. Peptones -> proteins -> amino acids"
          },
          {
           "t": "p",
@@ -14499,11 +14499,11 @@ window.foundationScienceBook = [
          },
          {
           "t": "formula",
-          "x": "A. Amino acid longrightarrow peptones"
+          "x": "A. Amino acid -> peptones"
          },
          {
           "t": "formula",
-          "x": "C. Proteins longrightarrow amino acids longrightarrow peptone D. Peptones"
+          "x": "C. Proteins -> amino acids -> peptone D. Peptones"
          },
          {
           "t": "ol",
@@ -15467,7 +15467,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "p",
-          "x": "The skin functions to maintain a constant body temperature. Humans are homioithermic i.e. the body temperature remains fairly constant irrespective of changes in environmental temperature. Maintaining a constant body temperature in"
+          "x": "The skin functions to maintain a constant body temperature. Humans are homeothermic i.e. the body temperature remains fairly constant irrespective of changes in environmental temperature. Maintaining a constant body temperature in"
          },
          {
           "t": "p",
@@ -16079,7 +16079,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "p",
-          "x": "ii). Systemic or body circulation: This circuit takes oxygenated blood from the heart to all parts of the body and then returns deoxygenated blood back to the heart. A brief outline of the flow of blood around the body is shown below: aorta longrightarrow arteries longrightarrow BODY longrightarrow veins longrightarrow vena cava longrightarrow right atri"
+          "x": "ii). Systemic or body circulation: This circuit takes oxygenated blood from the heart to all parts of the body and then returns deoxygenated blood back to the heart. A brief outline of the flow of blood around the body is shown below: aorta -> arteries -> BODY -> veins -> vena cava -> right atri"
          },
          {
           "t": "p",
@@ -16087,7 +16087,7 @@ window.foundationScienceBook = [
          },
          {
           "t": "p",
-          "x": "Left ventricle rightarrow aorta rightarrow arteries rightarrow BODY rightarrow veins rightarrow vena cava rightarrow right atrium The double circulation is illustrated by means of the diagrams shown below:"
+          "x": "Left ventricle -> aorta -> arteries -> BODY -> veins -> vena cava -> right atrium The double circulation is illustrated by means of the diagrams shown below:"
          },
          {
           "t": "img",
@@ -16373,7 +16373,7 @@ window.foundationScienceBook = [
             "Storage of sperms"
            ],
            [
-            "4. Cowper&#x27;s gland, prostate glands and seminal vesicle",
+            "4. Cowper's gland, prostate glands and seminal vesicle",
             "Found along the sperm duct and urethra",
             "Add fluids containing food nutrients to activate the sperms.The resulting mixture is now called seminal fluid."
            ],

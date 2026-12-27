@@ -85,7 +85,7 @@ window.scienceBook = [
               "Alexander Fleming discovered penicillin, the first antibiotic.",
               "Robert Koch identified the germs that cause anthrax, tuberculosis and cholera.",
               "Charles Darwin proposed the theory of evolution by natural selection.",
-              "Dmitri Mendeleev arranged the elements and arranged the periodic table.",
+              "Dmitri Mendeleev arranged the elements into the periodic table.",
               "Gregor Mendel is the father of genetics through his pea plant experiments.",
               "Marie Curie discovered radium and polonium and studied radioactivity.",
               "Thomas Edison invented the practical electric lamp."
@@ -900,7 +900,7 @@ window.scienceBook = [
               "Water vapour: a cold dry plate held over the gas shows drops of water forming.",
               "Chlorine: bleaches damp blue litmus paper white and has a pungent smell.",
               "Ammonia: turns damp red litmus paper blue and has a strong pungent smell.",
-              "Tests must be carried out carefully and never inhale unknown gases directly —waft the gas towards your nose.",
+              "Tests must be carried out carefully and never inhale unknown gases directly — waft the gas towards your nose.",
               "Collect gases over water or by downward/upward delivery according to their density and solubility."
             ],
             definitions: [
@@ -1489,7 +1489,7 @@ window.scienceBook = [
             id: "g7-t9-2", unit: "1.2", page: "49", title: "Technological Processes (e.g. Recycling)", icon: "♻️",
             explanation: "A technological process is a series of steps used to change raw materials into useful products. Recycling is an important technological process that turns waste back into usable material.",
             points: [
-              "A typical process: identify a need → design → gather materials → make/produce → test → evaluate.",
+              "Typical process: identify a need → design → gather materials → make/produce → test → evaluate.",
               "Recycling is the collection and reprocessing of waste materials into new products.",
               "Recyclable materials include paper, glass, plastics, metals and some textiles.",
               "Recycling reduces the amount of waste dumped, saves raw materials and saves energy.",
@@ -1935,7 +1935,7 @@ window.scienceBook = [
               "Segmentation: division of the body into a series of similar rings."
             ],
             examples: [
-              "A grasshopus has a head, thorax with three pairs of legs, and an abdomen.",
+              "A grasshopper has a head, thorax with three pairs of legs, and an abdomen.",
               "An earthworm has about 100-150 segments and bristles (setae) for grip."
             ],
             waecFocus: [
@@ -2056,7 +2056,7 @@ window.scienceBook = [
               "The unit of work is the joule (J); 1 J = 1 N × 1 m.",
               "No work is done if the object does not move, even if a force is applied.",
               "Power = work ÷ time, or energy ÷ time, P = W / t.",
-              "The unit of power is the watt (W); 1000 W = 1 kilowatt (kW).",
+              "The unit of power is the watt (W); 1000 W = 1 kilowatt (kW) (kW).",
               "Horsepower is another unit; 1 hp ≈ 746 W.",
               "Energy is the capacity to do work and is measured in joules.",
               "Energy cannot be created or destroyed, only changed from one form to another.",
@@ -2324,7 +2324,7 @@ window.scienceBook = [
               "A barometer (mercury or aneroid) measures atmospheric pressure.",
               "Paradox experiments (a card supporting an inverted glass of water) show atmospheric pressure acts upwards.",
               "To read a mercury barometer: measure the height of the mercury column above the free surface.",
-              "Precaution: ensure apparatus are airtight and free from leaks.",
+              "Precaution: ensure apparatus is airtight and free from leaks.",
               "Results are recorded and compared with expected values to check accuracy."
             ],
             definitions: [
@@ -2368,7 +2368,7 @@ window.scienceBook = [
               "Environmental protection: activities that prevent damage to the environment.",
               "Sustainable development: meeting present needs without compromising future generations.",
               "Conservation: careful use and protection of natural resources.",
-              "Refostation: planting trees on land that has been cleared."
+              "Reforestation: planting trees on land that has been cleared."
             ],
             examples: [
               "Planting trees along a river bank prevents soil washing into the water.",
@@ -3273,7 +3273,7 @@ window.scienceBook = [
           },
           {
             id: "g9-t2-4", unit: "4.0", page: "125", title: "Atomic Mass and Atomic Numbers", icon: "🔢",
-            explanation: "The atomic number counts the protons in an nucleus, while the atomic mass counts the protons plus neutrons. Together they identify every element uniquely.",
+            explanation: "The atomic number counts the protons in a nucleus, while the atomic mass counts the protons plus neutrons. Together they identify every element uniquely.",
             points: [
               "Atomic number (proton number) = number of protons in the nucleus = number of electrons in a neutral atom.",
               "Mass number = number of protons + number of neutrons.",
@@ -3512,7 +3512,7 @@ window.scienceBook = [
             id: "g9-t3-1", unit: "1.0", page: "132", title: "Acids: Types and Properties", icon: "🍋",
             explanation: "An acid is a substance that donates hydrogen ions (H⁺) in solution, turns blue litmus red and reacts with metals and bases. Acids are important in industry, the home and the body.",
             points: [
-              "A mineral (mineral acid) acid is made from a non-metal oxide dissolved in water (HCl, H₂SO₄, HNO₃).",
+              "A mineral acid is made from a non-metal oxide dissolved in water (HCl, H₂SO₄, HNO₃).",
               "An organic (carboxylic) acid is found in living things (citric, acetic, lactic, tartaric acid).",
               "Properties: sour taste, turn blue litmus red, conduct electricity in solution.",
               "Acids react with reactive metals to give a salt and hydrogen gas.",
@@ -3958,7 +3958,7 @@ window.scienceBook = [
               "Ohm's law: V = I × R (voltage = current × resistance).",
               "Current in series is the same everywhere; voltage divides across components in series.",
       "A cell/battery converts chemical energy into electrical energy.",
-              "The mains supply in Ghana is 240 V, 50 Hz AC.",
+              "The mains supply is typically 230–240 V, 50 Hz AC.",
               "Earthing, fuses and circuit breakers are safety devices that protect users from electric shock.",
               "Energy transferred P = V × I; energy E = P × t.",
               "Uses of electricity: lighting, heating, cooking, driving motors, communications and computing."
