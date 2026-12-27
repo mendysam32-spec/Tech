@@ -60,6 +60,7 @@
       "!android/**/*",
       "!www/**/*",
       "!scripts/**/*",
+      "!node_modules/@capacitor/**/*",
       "!capacitor.config.json",
       "!.gitattributes",
       "!.gitignore"
